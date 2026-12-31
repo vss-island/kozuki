@@ -18,18 +18,17 @@ misspelled one can't go unnoticed.
 
 ## Symbols and themes
 
-The home page shows a symbol over a calm sea. Each one comes apart and closes again. For readers who prefer reduced
-motion, it stands still.
+The home page shows a moving symbol in a landscape of its own. For readers who prefer reduced motion, it stands still.
 
-| `symbol` | What it shows |
-| --- | --- |
-| `"stone"` | A carved cube that splits into shards |
-| `"tree"` | A tree with a crown of carved blocks |
-| `"tortoise"` | A tortoise with branches that grow out of its shell |
-| `"apple"` | An apple of metal ribs around a glowing core |
-| `"neuron"` | A neuron that sends signals to the nodes around it |
-| `"chisel"` | A hammer and a chisel that carve signs into a stone |
-| `"giants"` | A king of the giants, who leads a group of slightly shorter giants |
+| `symbol` | What it shows | Where |
+| --- | --- | --- |
+| `"stone"` | A carved cube that splits into shards | A field of lilies |
+| `"tree"` | A tree with a crown of carved blocks | A meadow in the wind |
+| `"tortoise"` | A tortoise with branches that grow out of its shell | Calm water with reeds |
+| `"apple"` | An apple of metal ribs around a glowing core | A lagoon with towers of rock |
+| `"neuron"` | A neuron that sends signals to the nodes around it | A meadow with fireflies |
+| `"chisel"` | A hammer and a chisel that carve signs into a stone | High grass by a wooden gate |
+| `"giants"` | A king of the giants, who leads a group of slightly shorter giants | Behind a forest |
 
 The symbol also decides what the signs of the pages look like: with `"tree"`, every page has a small tree of its own.
 

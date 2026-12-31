@@ -356,13 +356,13 @@ addEventListener('keydown', e => {
 }
 "####
 
-pub const STONE: str = r####"/* The picture of the home page: the symbol of a project over a calm sea. It comes apart and locks back together. */
+pub const STONE: str = r####"/* The picture of the home page: the symbol of a project in a landscape. It comes apart and locks back together. */
 {
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 
 /* Every symbol says where it floats (at), how big it gets (reach, squared), its shape (map) and its surface (skin).
    One that has work to do once for every pixel does it in pre.
-   T is the time, and O goes from 0 (whole) to about .5 (apart). The water is at y = -1.95. */
+   T is the time, and O goes from 0 (whole) to about .5 (apart). The ground is at y = -1.95. */
 const symbols={
 stone:`
 const float H=.46;
@@ -551,12 +551,12 @@ if(m>6.5)c=mix(c,G*1.1,.12+.75*UP)+HALO*.3*UP;
 c=etch(c,g*2.,t,gl*(.75+.5*UP));return mix(c,mix(LOW,MID,.35),clamp(.05+.055*(t-5.6),0.,.35)+.35*smoothstep(.9,-.1,(p.y+1.42)));}`,
 };
 const says={
-stone:'A carved stone cube floats over a calm sea. It splits into shards, then locks back into one block.',
-tree:'A great tree stands in a calm sea. The carved blocks of its crown drift apart, then close again.',
-tortoise:'A tortoise walks over a calm sea. The plates of its shell lift, a glowing tree of branches grows out, and then both fold back in.',
-apple:'A carved apple floats over a calm sea around a glowing core. It opens, sends out small blocks and takes them back in.',
-neuron:'A neuron floats over a calm sea. Signals run from its body to the nodes around it.',
-chisel:'A hammer and a chisel carve signs into a standing stone over a calm sea. Each sign lights up as it is struck.',
+stone:'A carved stone cube floats over a windy field of lilies. It splits into shards, then locks back into one block.',
+tree:'A great tree stands in a windy meadow. The carved blocks of its crown drift apart, then close again.',
+tortoise:'A tortoise wades through calm water. The plates of its shell lift, a glowing tree of branches grows out, and then both fold back in.',
+apple:'A carved apple floats around a glowing core, over a misty lagoon with towers of rock. It opens, sends out small blocks and takes them back in.',
+neuron:'A neuron floats over a meadow, among fireflies. Signals run from its body to the nodes around it.',
+chisel:'A hammer and a chisel carve signs into a stone that stands in high grass under a full moon. Each sign lights up as it is struck.',
 giants:'A king of the giants leads a group of slightly shorter giants through a forest. He raises his sword, and signs light up on their shields.'};
 
 /* The colours of the scene in every theme: what the red turns into, and the light of the carved signs with its halo. White stays white. */
@@ -576,11 +576,12 @@ blood:['2b1233','b8333c','ffb066','fff3d6','b8505a','3a1226','14201f','66753a','
 forest:['0d3a3a','3f8a6a','f6dd96','fff7d6','6fa886','123c2c','0c2e1a','7fae3e','fbe9a6','1d5a2a','d9b832'],
 ember:['3a1c3c','c4552f','ffc56b','fff3cf','b8674a','43200f','331606','d98a2b','ffe0a0','8a3208','ff9a2a'],
 lagoon:['06304a','1f8a9c','ffd9b0','fff6e2','4d9aa6','0a3440','05262c','3fa39a','ffe6c0','0f5a5e','ffab8a'],
-cobalt:['070b36','2a3fae','a9b8ff','f3f6ff','4356b8','0c1246','070a2c','3f62d8','cfe4ff','18257a','8fd0ff'],
+cobalt:['050829','1c2b86','8c9cf0','f3f6ff','35459e','0a0f3c','060926','2f4dc0','9fe0ff','141f6c','7cc4ff'],
 obsidian:['0a0f1e','26324e','93a0b8','fdf6e0','4a5876','10151f','0a0d13','5d6880','fff1cc','3a2a10','f0b64a'],
 orchid:['1c0a3c','7a35a8','ffb3c8','fff0ee','8a56b0','26103e','190a2c','9a58c4','ffd6f0','5a1f7c','f08ad8']};
-/* What stands in each landscape: the flowers of the grass (0 plumes, 1 lilies), and whether there is a gate, are trees, or is a forest that the symbol stands behind. */
-const lands={stone:[1,0,1,0],chisel:[0,1,1,0],giants:[0,0,0,1]};
+/* What each landscape has: lilies in the grass instead of plumes, a gate, trees, a forest that the symbol stands behind,
+   water with some reeds instead of a meadow, towers of rock instead of the high mountain, fireflies instead of leaves. */
+const lands={stone:{lilies:1,trees:1},tree:{trees:1},tortoise:{trees:1,water:1},apple:{water:1,towers:1},neuron:{lilies:1,trees:1,flies:1},chisel:{gate:1,trees:1},giants:{forest:1}};
 
 const ground=`precision highp float;uniform vec2 R,C,M;uniform float T,Z;uniform sampler2D A,B;
 float sq(float x){return x*x;}
@@ -591,7 +592,7 @@ float unit(){return Z>.9?min(R.y,R.x*.55):min(R.y*.62,R.x*Z);}
 const vec2 SUN=vec2(.17,.25);`;
 
 /* Painted once for every size of the window, so it may take its time. */
-const painting=(flora,gate,trees)=>`
+const painting=({gate,trees,towers})=>`
 float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*no(p);p=p*mat2(1.6,1.2,-1.2,1.6)+7.3;a*=.5;}return s;}
 float ridge(float x,float k){float s=0.,a=.5;x=x*(1.3+k*.35)+k*17.3;for(int i=0;i<7;i++){s+=a*(1.-abs(2.*no(vec2(x,k*3.+.5))-1.));x=x*2.03+3.1;a*=.47;}return s;}
 /* Dabs of a brush: how bright the nearest one is. */
@@ -608,10 +609,14 @@ float cl=smoothstep(.47,.74,n),li=clamp((n-m)*5.+.45,0.,1.);
 vec3 cc=mix(mix(MID,TOP,.55),mix(LOW,SUNC,.45),li*(.35+.65*exp(-r*1.3)));c=mix(c,cc,cl*.82*smoothstep(-.02,.14,p.y)*(r<.3?.55:1.));
 if(STARS>.5){vec2 g=floor(gl_FragCoord.xy/2.);c+=step(.9986,h(g))*h(g+3.)*smoothstep(.1,.5,p.y)*(1.-cl)*step(.32,r);}
 for(int i=0;i<4;i++){float k=float(i);float hh=(.17-.038*k)+(.25-.05*k)*(ridge(p.x*.8,k)-.62);
-if(i==0)hh=max(hh,.36-.62*pow(abs(p.x+.62),.82)+.012*no(vec2(p.x*60.,1.)));
+${towers?'hh*=.55;':'if(i==0)hh=max(hh,.36-.62*pow(abs(p.x+.62),.82)+.012*no(vec2(p.x*60.,1.)));'}
 float dy=hh-p.y;if(dy>-.01){float tx=fb(vec2(p.x*(16.-k*2.)+dy*9.*(p.x>-.62?1.:-1.),dy*(20.-k*2.)+k*9.));float lit=smoothstep(.42,.68,tx);
 vec3 b=mix(FAR,NEAR,k/3.);b=mix(b,mix(LOW,SUNC,.2),lit*(.42-.09*k)*exp(-abs(p.x-SUN.x)*.8));if(i==0)b=mix(b,mix(LOW,SUNC,.55),smoothstep(.2,.3,p.y+(tx-.5)*.13)*.8);
 b=mix(b,mix(MID,LOW,.7),(.62-.1*k)*smoothstep(.02,.2-.02*k,dy));c=mix(c,b,smoothstep(-px,px,dy));}}
+${towers?`for(int i=0;i<3;i++){float k=float(i),W=.34-.02*k;for(int j=-1;j<2;j++){float n=floor(p.x/W+k*.43)+float(j),e=h(vec2(n,k+21.)),H=(.16+.3*e*e+.05*k),x=p.x-(n+.5-k*.43+(h(vec2(n,k+22.))-.5)*.55)*W,u=p.y/H;if(e<.25||u>1.15)continue;
+float wd=(.035+.05*h(vec2(n,k+23.)))*(1.+.22*(fb(vec2(p.y*16.,n))-.5)*3.)*sqrt(max(1.-pow(max(u-.0,0.)/1.05,5.),0.));float dx=wd-abs(x+.012*sin(p.y*22.+n));float t=fb(vec2(p.x*34.,p.y*9.+n)),v=dabs(p*vec2(120.,150.));
+float side=clamp(x/wd*sign(SUN.x-p.x)*.5+.5,0.,1.);vec3 b=mix(NEAR,FAR,.55-.2*k);b=mix(b,mix(LOW,SUNC,.35),smoothstep(.4,.75,t)*side*.6);float gr=smoothstep(.1,.2,fb(p*22.+n)-.62+.3*smoothstep(.6,1.,u));b=mix(b,mix(LEAFD,GRASSL,v*.6+.4*side),gr);
+b=mix(b,mix(MID,LOW,.7),(.5-.16*k)+.45*smoothstep(.35,0.,u));c=mix(c,b,smoothstep(0.,px*2.,dx)*step(0.,p.y));}}`:''}
 /* A line of trees at the end of the field. */
 {float x=p.x*13.,t=0.;for(int j=-1;j<2;j++){float i=floor(x)+float(j),a=h(vec2(i,8.));float u=(x-i-.5-(a-.5)*.6)/(.7+.5*a);t=max(t,(.018+.05*a*a)*sqrt(max(1.-u*u,0.)));}
 t+=.012*(fb(p*60.)-.5);float dy=t-p.y;float v=dabs(p*vec2(150.,190.));vec3 b=mix(LEAFD,LEAFL,v*.55*smoothstep(.06,.0,dy));b=mix(b,mix(MID,LOW,.6),.34+.3*smoothstep(.01,.06,dy));c=mix(c,b,smoothstep(-px,px,dy));}
@@ -624,8 +629,8 @@ if(p.y<0.){float d=-p.y,g=fb(vec2(p.x/(d+.03)*1.2,1./(d+.03)));vec3 b=mix(GRASSD
 gl_FragColor=vec4(c+(h(gl_FragCoord.xy)-.5)*.012,1.);}`;
 
 /* Drawn for every frame, over the painting and with the symbol in it: grass, flowers, mist and leaves in the wind. */
-const wind=(flora,gate,trees,forest)=>`
-vec4 row(vec2 p,float k,float px){float b=.05*pow(1.45,k),H=b*.62,u=(p.y+b)/H;if(u>1.75||u<-1.2)return vec4(0);
+const wind=({lilies,forest,water,flies})=>`
+vec4 row(vec2 p,float k,float px){float b=.05*pow(1.45,k),H=b*${water?.3:.62},u=(p.y+b)/H;if(u>1.75||u<-1.2${water?'&&k<7.5':''})return vec4(0);
 if(u<.1)return vec4(mix(mix(LOW,MID,.3),GRASSD*mix(1.,.7,smoothstep(.55,1.,k*.1)),1.-.62*exp(-b*5.)),1.);
 float X=p.x/b,near=k/10.;float gu=no(vec2(X*.32-T*.55,k*1.7+T*.1));gu=gu*gu*1.5;float v=max(u,0.);
 float B=H*(.10+.27*gu+.05*sin(T*2.3+X*2.+k)),x=p.x-B*v*v/(1.+.3*v*v);float w=b*.056/(1.+b*1.5),a=0.,sh=0.;
@@ -633,24 +638,30 @@ float sun=exp(-abs(p.x-SUN.x)*1.7);
 for(int j=-1;j<2;j++){float i=floor(x/w)+float(j),e=h(vec2(i,k)),l=.62+.62*e,s=v/l;if(s>1.)continue;float o=(i+.5+(h(vec2(i,k+40.))-.5)*.9)*w+w*2.2*(e-.5)*s*s;float d=abs(x-o)-w*.62*(1.-s*s);float m=smoothstep(px,-px,d)*smoothstep(1.,.96,s);if(m>a){a=m;sh=s*(.75+.5*h(vec2(i,k+9.)));}}
 if(u<.3){a=1.;sh=max(sh,.06);}
 vec3 c=mix(GRASSD,GRASSL,clamp(sh*(.35+.75*gu+.35*sun),0.,1.));c=mix(c,SUNC,.3*sun*sh*sh*gu);
-float W=w*${flora?3.4:4.6};if(v>.3)for(int j=-1;j<2;j++){float i=floor(x/W)+float(j),e=h(vec2(i,k+70.));if(e<${flora?.25:.42})continue;float l=1.02+.55*h(vec2(i,k+80.)),s=v/l,o=(i+.5+(e-.7)*1.3)*W+w*1.5*(e-.7)*s*s;
-${flora?`vec2 f=vec2(p.x-B*l*l/(1.+.3*l*l)-(i+.5+(e-.7)*1.3)*W-w*1.5*(e-.7),(v-l)*H)/(w*2.3);f.y*=1.35;float r=length(f),t=atan(f.y,f.x)+r*.9*(e-.7)*4.;float pe=abs(fract(t*1.432+e*7.)-.5)*2.,th=abs(fract(t*2.228+e*3.)-.5)*2.;float d=min(r-.2-.8*pe*pe*pe,r-1.25*smoothstep(.93,1.,th));d=max(d,-f.y-.55);float m=smoothstep(px/w*.6,-px/w*.6,d);float st=smoothstep(px,-px,abs(x-o)-w*.1)*step(s,1.)*step(.3,s);
-if(st>a){c=mix(GRASSD,GRASSL,.5);a=st;}if(m>0.){c=mix(c,mix(BLOOM*(.68+.45*r),SUNC,.45*sun*r*r),m);a=max(a,m);}`
+float W=w*${lilies?3.4:4.6};if(v>.3)for(int j=-1;j<2;j++){float i=floor(x/W)+float(j),e=h(vec2(i,k+70.));if(e<${flies?.6:lilies?.25:.42})continue;float l=1.02+.55*h(vec2(i,k+80.)),s=v/l,o=(i+.5+(e-.7)*1.3)*W+w*1.5*(e-.7)*s*s;
+${lilies?`vec2 f=vec2(p.x-B*l*l/(1.+.3*l*l)-(i+.5+(e-.7)*1.3)*W-w*1.5*(e-.7),(v-l)*H)/(w*2.3);f.y*=1.35;float r=length(f),t=atan(f.y,f.x)+r*.9*(e-.7)*4.;float pe=abs(fract(t*1.432+e*7.)-.5)*2.,th=abs(fract(t*2.228+e*3.)-.5)*2.;float d=min(r-.2-.8*pe*pe*pe,r-1.25*smoothstep(.93,1.,th));d=max(d,-f.y-.55);float m=smoothstep(px/w*.6,-px/w*.6,d);float st=smoothstep(px,-px,abs(x-o)-w*.1)*step(s,1.)*step(.3,s);
+if(st>a){c=mix(GRASSD,GRASSL,.5);a=st;}if(m>0.){c=mix(c,mix(BLOOM*(${flies?'1.25-.3':'.68+.45'}*r),SUNC,.45*sun*r*r),m);a=max(a,m);}`
 :`if(s>1.)continue;float z=(s-.62)/.38,wd=z>0.?w*1.05*sqrt(z)*(1.-z*z)*(.8+.4*no(vec2(z*14.,i))):0.;float d=abs(x-o)-max(wd,w*.1);float m=smoothstep(px,-px,d)*step(.3,s);
 if(m>0.){float fe=no(vec2((x-o)/w*5.+z*3.,z*9.+i));vec3 g=z>0.?mix(mix(GRASSL,BLOOM,.45),BLOOM,clamp(fe*.7+.5*gu+.3*sun,0.,1.)):mix(GRASSD,GRASSL,.6);c=mix(c,g,m);a=max(a,m);}`}}
 c=mix(c,GRASSD*.7,smoothstep(.55,1.,near)*(1.-.6*v));c=mix(mix(LOW,MID,.3),c,1.-.62*exp(-b*5.));return vec4(c,a);}
+vec2 at(vec2 p){return (p*unit()+R*C)/R;}
+/* The painting and the symbol, upside down in the water. */
+vec3 sea(vec2 p){float d=-p.y,z=1./(d+.02);vec2 q=vec2(p.x*z*.55,z*1.3);vec2 w=vec2(no(q*vec2(1.6,2.2)+vec2(T*.25,T*.5))-.5,no(q*vec2(2.3,3.1)+vec2(-T*.3,T*.6)+9.)-.5)*(.012+.11*d);
+vec3 c=texture2D(A,at(vec2(p.x+w.x*.35,d*.92+w.y*.8+.004))).rgb;float y0=Z>.9?-.4:-.476;vec4 s=texture2D(B,at(vec2(p.x+w.x*.45,2.*y0-p.y+w.y*.5)));c=mix(c,s.rgb*.75+.08*c,s.a*.8*step(p.y,.0));
+c=mix(c,mix(TOP,MID,.35),.18+.4*smoothstep(.0,.6,d));float gl=no(vec2(p.x*z*2.6,z*7.+T*1.1))*no(vec2(p.x*z*4.1-T*.4,z*11.));return c+SUNC*smoothstep(.42,.62,gl)*.55*exp(-sq((p.x-SUN.x)/(.1+.45*d)));}
 void main(){vec2 uv=gl_FragCoord.xy/R;float px=1./unit();vec2 p=(gl_FragCoord.xy-R*C)*px;vec3 c=vec3(0);float a=0.;bool done=false;
 for(int i=10;i>=0;i--){float k=float(i);${forest?'':'if(!done&&k<5.6){done=true;vec4 s=texture2D(B,uv);c+=(1.-a)*s.rgb;a+=(1.-a)*s.a;}'}
-if(a>.985)break;if(p.y>.06)continue;vec4 g=row(p,k,px*.7);c+=(1.-a)*g.a*g.rgb;a+=(1.-a)*g.a;}
+if(a>.985)break;if(p.y>.06${water?'||k<5.5||k>8.5':''})continue;vec4 g=row(p,k,px*.7);c+=(1.-a)*g.a*g.rgb;a+=(1.-a)*g.a;}
 ${forest?`if(a<.985&&p.y<.1)for(int i=0;i<3;i++){float k=float(i),y0=-.075+.022*k,w=.03-.005*k;for(int j=-1;j<2;j++){float n=floor(p.x/w+k*.37)+float(j),e=h(vec2(n,k+90.)),H=(.055+.075*e)*(1.-.17*k),u=(p.y-y0)/H;float x=p.x-(n+.5-k*.37+(e-.5)*.7)*w-.002*sin(T*1.7+n)*max(u,0.);
 float d=max(abs(x)-w*.62*(1.-max(u,0.))*(.55+.6*fract(-u*6.+e)),(u-1.)*H);if(u<.12)d=-1.;if(p.y<y0-.02)d=1.;float m=smoothstep(px,-px,d);vec3 b=mix(NEAR*.75,LEAFD,.25+.3*smoothstep(0.,w*.5,-x*sign(p.x-SUN.x)));b=mix(b,mix(LOW,MID,.45),.12+.17*k+.25*smoothstep(.5,-.1,u));c+=(1.-a)*m*b;a+=(1.-a)*m;}}
 if(a<.985){vec4 s=texture2D(B,uv);c+=(1.-a)*s.rgb;a+=(1.-a)*s.a;}`:''}
-if(a<.985){vec3 b=texture2D(A,uv).rgb;c+=(1.-a)*b;}
+if(a<.985)c+=(1.-a)*${water?'(p.y<0.?sea(p):texture2D(A,uv).rgb)':'texture2D(A,uv).rgb'};
 float mi=exp(-sq((p.y-.015)/.05))*(.25+.6*no(vec2(p.x*2.2-T*.09,p.y*9.+T*.03)));c=mix(c,mix(LOW,SUNC,.25),mi*.55*(1.-.75*texture2D(B,uv).a));
-for(int i=0;i<4;i++){float k=float(i),s=3.2+2.1*k;vec2 q=p*s+vec2(-T*(.55+.13*k)+sin(p.y*2.+T*.4+k)*.25,T*(.22+.05*k)+sin(p.x*2.5-T*.7+k*2.)*.18);vec2 g=floor(q),f=q-g-.5;float e=h(g+k*37.);if(e>(Z>.9?.3:.42))continue;
+${flies?`for(int i=0;i<3;i++){float k=float(i),s=3.4+2.2*k;vec2 q=p*s+vec2(T*.06*(k-1.),-T*.05),g=floor(q);float e=h(g+k*31.);if(e>.62||p.y>.3)continue;vec2 f=q-g-.5-vec2(sin(T*(.5+e)+e*40.),cos(T*(.4+e)+e*70.))*.24;float l=length(f)/s,on=pow(.5+.5*sin(T*(1.1+e*2.)+e*90.),2.)*smoothstep(.3,.05,p.y);c+=mix(BLOOM,vec3(1.,.93,.5),.75)*on*(smoothstep(.0055,.001,l)+.5*exp(-l*70.));}
+`:`for(int i=0;i<4;i++){float k=float(i),s=3.2+2.1*k;vec2 q=p*s+vec2(-T*(.55+.13*k)+sin(p.y*2.+T*.4+k)*.25,T*(.22+.05*k)+sin(p.x*2.5-T*.7+k*2.)*.18);vec2 g=floor(q),f=q-g-.5;float e=h(g+k*37.);if(e>(Z>.9?.3:.42))continue;
 f-=(vec2(h(g+3.),h(g+5.))-.5)*.6;f*=rot(e*40.+T*(1.+e*3.));f.y/=.32+.6*abs(sin(T*(1.2+e*4.)+e*50.));float r=.075+.05*h(g+11.);f.y*=1.7;f.x+=f.y*f.y*4.;
-float d=length(f)-r,bl=px*s*1.5+(i==0?.03:0.);c=mix(c,mix(LEAFD,LEAFL,.45+.55*h(g+17.)),smoothstep(bl,-bl,d)*(i==0?.75:.95));}
-vec3 dk=mix(TOP,vec3(0),.45);if(Z>.9)c=mix(c,dk,.78*smoothstep(.54,.16,uv.x));else c=mix(c,dk,smoothstep(.60,.36,uv.y)*.8);
+float d=length(f)-r,bl=px*s*1.5+(i==0?.03:0.);c=mix(c,mix(LEAFD,LEAFL,.45+.55*h(g+17.)),smoothstep(bl,-bl,d)*(i==0?.75:.95));}`}
+vec3 dk=mix(TOP,vec3(0),.45);if(Z>.9)c=mix(c,dk,.78*smoothstep(.54,.16,uv.x));else c=mix(c,dk,smoothstep(.64,.42,uv.y)*.8);
 gl_FragColor=vec4(c,1.);}`;
 
 const hex=a=>`vec3(${[0,2,4].map(i=>(parseInt(a.slice(i,i+2),16)/255).toFixed(3))})`;
@@ -661,7 +672,7 @@ const scene=()=>{
   const gl=cv.getContext('webgl',{antialias:false,powerPreference:'high-performance'});if(!gl)return;
   const theme=colors[document.documentElement.dataset.palette]?document.documentElement.dataset.palette:'blood',land=lands[name];
   const [tone,glow,halo]=colors[theme],vec=a=>`vec3(${a.map(x=>x.toFixed(3))})`,rest=tone.map(x=>(1-x)/2);
-  const paints=!land?'':'TOP MID LOW SUNC FAR NEAR GRASSD GRASSL BLOOM LEAFD LEAFL'.split(' ').map((n,i)=>`const vec3 ${n}=${hex(views[theme][i])};`).join('')+`const float STARS=${+/cobalt|obsidian|orchid/.test(theme)}.;`;
+  const paints='TOP MID LOW SUNC FAR NEAR GRASSD GRASSL BLOOM LEAFD LEAFL'.split(' ').map((n,i)=>`const vec3 ${n}=${hex(views[theme][i])};`).join('')+`const float STARS=${+/cobalt|obsidian|orchid/.test(theme)}.;`;
   /* What red, green and blue turn into. */
   const turn=tone===colors.blood[0]?'c':`c.r*${vec(tone)}+(c.g+c.b)*${vec(rest)}`;
   const fs=`precision highp float;uniform vec2 R,C,M;uniform float T,O,Z,N;
@@ -695,34 +706,25 @@ for(int i=0;i<96;i++){if(i>=n)break;float s=map(o+d*t);if(s<.0015*t+.0005)return
 void main(){pre();vec2 v=(gl_FragCoord.xy-R*C)/(Z>.9?min(R.y,R.x*.55):min(R.y*.62,R.x*Z));vec3 o=vec3(0,.35,Z>.9?-7.6:-6.4),d=normalize(vec3(v*1.02,1.35));
 o.y+=.0;vec3 col;vec3 of=at();
 float t=hit(o-of,d,96);
-if(t>0.)col=skin(o-of+d*t,d,t);
-${land?'gl_FragColor=t>0.?vec4(pow(max(col,0.),vec3(.9)),1.):vec4(0);}':`else if(d.y<-.0005){float k=(o.y+1.95)/-d.y;vec3 p=o+d*k;float fa=exp(-k*.045);
-vec2 w=vec2(sin(p.x*1.7+T*.7+sin(p.z*.9))+.6*sin(p.x*3.9-T*.9+p.z*2.3),sin(p.z*3.1+T*.9+sin(p.x*1.3)*1.4)+.6*sin(p.z*7.3-T*1.3+p.x));
-vec3 n=normalize(vec3(w.x*.012,1.,w.y*.035*fa+.0)),r=reflect(d,n);r.y=abs(r.y);
-float t2=hit(p-of,r,40);col=t2>0.?skin(p-of+r*t2,r,t2+k)*.8:sky(r);
-float f=.45+.55*pow(1.-max(-d.y,0.),4.);col=mix(tint(vec3(.20,.008,.03)),col,f);col=mix(tint(vec3(.55,.03,.06)),col,.35+.65*fa);}
-else col=sky(d);
-vec2 z=gl_FragCoord.xy/R;if(Z>.9)col=mix(col,tint(vec3(.17,.008,.035)),smoothstep(.62,0.,z.x)*.55);else col=mix(col,tint(vec3(.17,.008,.035)),smoothstep(.58,.2,z.y)*.88);
-col=pow(col,vec3(.9));col+=(h1(vec3(gl_FragCoord.xy,1.))-.5)*.012;gl_FragColor=vec4(col,1.);}`}`;
+if(t>0.)col=skin(o-of+d*t,d,t);gl_FragColor=t>0.?vec4(pow(max(col,0.),vec3(.9)),1.):vec4(0);}`;
   const make=(source,names)=>{const pr=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'],[gl.FRAGMENT_SHADER,source]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(pr,o)}
     gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return;const u={};for(const n of names)u[n]=gl.getUniformLocation(pr,n);return{pr,u}};
-  const symbol=make(fs,'RCMTOZN');let paint1,air;
-  if(land){
-    paint1=make(ground+paints+painting(...land),'RCZ');air=make(ground+paints+wind(...land),'RCMTZAB')}
-  if(!symbol||land&&!(paint1&&air)){cv.style.display='none';return}
+  const symbol=make(fs,'RCMTOZN'),paint1=make(ground+paints+painting(land),'RCZ'),air=make(ground+paints+wind(land),'RCMTZAB');
+  if(!symbol||!paint1||!air){cv.style.display='none';return}
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   /* A picture to draw into, which a later shader reads. */
   const sheet=()=>{const t=gl.createTexture(),f=gl.createFramebuffer();return{f,t,size(w,h){this.w=w;this.h=h;gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0)}}};
-  const back=land&&sheet(),front=land&&sheet();
+  const back=sheet(),front=sheet();
   const use=({pr,u},to,w,h)=>{const thin=cv.clientWidth<=940;gl.useProgram(pr);gl.bindFramebuffer(gl.FRAMEBUFFER,to);gl.viewport(0,0,w,h);gl.uniform2f(u.R,w,h);thin?gl.uniform2f(u.C,.5,.66):gl.uniform2f(u.C,.74,.46);gl.uniform1f(u.Z,thin?.86:1);return u};
   let q=1,seen=true,raf=0,last=0,slow=0,mx=0,my=0,tx=0,ty=0,T=5.2;
   /* The landscape gets every pixel of the screen, up to 2.6 million. The symbol costs far more, so it gets fewer. */
   const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const fit=(most,dots)=>Math.min(devicePixelRatio||1,most,Math.sqrt(dots/(w*h))),px=s=>[Math.max(1,w*s|0),Math.max(1,h*s|0)],few=fit(1.75,name==='stone'?1.5e6:1.1e6)*q;
-    if(land){const all=fit(2,2.6e6),[a,b]=px(all);if(back.w!==a||back.h!==b){back.size(a,b);use(paint1,back.f,a,b);gl.drawArrays(gl.TRIANGLES,0,3)}front.size(...px(few));[cv.width,cv.height]=px(all*Math.max(q,.5))}else[cv.width,cv.height]=px(few);paint()};
+    const all=fit(2,2.6e6),[a,b]=px(all);if(back.w!==a||back.h!==b){back.size(a,b);use(paint1,back.f,a,b);gl.drawArrays(gl.TRIANGLES,0,3)}
+    front.size(...px(few));[cv.width,cv.height]=px(all*Math.max(q,.5));paint()};
   const ease=x=>x*x*(3-2*x);
   const paint=()=>{const thin=cv.clientWidth<=940,k=T%11;const o=k<4.5?ease(k/4.5):k<6.2?1:k<7.3?1-ease((k-6.2)/1.1):0;
-    const u=land?use(symbol,front.f,front.w,front.h):use(symbol,null,cv.width,cv.height);
-    gl.uniform1f(u.N,+cv.dataset.seed);gl.uniform2f(u.M,mx,my);gl.uniform1f(u.T,T);gl.uniform1f(u.O,o*(thin?.42:.55));gl.drawArrays(gl.TRIANGLES,0,3);if(!land)return;
+    const u=use(symbol,front.f,front.w,front.h);
+    gl.uniform1f(u.N,+cv.dataset.seed);gl.uniform2f(u.M,mx,my);gl.uniform1f(u.T,T);gl.uniform1f(u.O,o*(thin?.42:.55));gl.drawArrays(gl.TRIANGLES,0,3);
     const v=use(air,null,cv.width,cv.height);gl.uniform1f(v.T,T);gl.uniform1i(v.A,0);gl.uniform1i(v.B,1);[back,front].forEach((s,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,s.t)});gl.activeTexture(gl.TEXTURE2);gl.drawArrays(gl.TRIANGLES,0,3)};
   const run=t=>{raf=0;if(!seen||document.hidden||calm.matches){last=0;return}
     if(last){const d=t-last;T+=Math.min(d,60)/1000;slow=d>26?slow+1:Math.max(0,slow-1);if(slow>24&&q>.45){q*=.8;slow=0;size()}}
