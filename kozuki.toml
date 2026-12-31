@@ -1,0 +1,14 @@
+# Kozuki's own documentation, built by itself
+title = "Kozuki"
+repo = "https://github.com/vss-island/kozuki"
+source = "docs"
+out = "site"
+base = "/kozuki/"
+
+[[action]]
+label = "Build your first site"
+page = "start.md"
+
+[[action]]
+label = "See what you can write"
+page = "write/markdown.md"
