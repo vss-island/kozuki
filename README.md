@@ -5,6 +5,8 @@ Kozuki turns a folder of Markdown into a documentation website. It is written in
 
 The Kozuki are the family that carved the poneglyphs, and passed the craft down by blood.
 
+**[Read the documentation](https://vsslog.dev/kozuki/)**, a site that Kozuki builds from [`docs/`](docs/index.md).
+
 - **Every page is plain HTML,** so it can be read without JavaScript and hosted anywhere, also in a subfolder.
 - **Every page has a sign of its own,** carved from its name.
 - **A broken link stops the build,** and so does a link to a heading that doesn't exist.

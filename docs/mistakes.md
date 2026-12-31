@@ -1,0 +1,18 @@
+# When a build stops
+
+Kozuki writes nothing if it finds a mistake, so a broken site is never published. `kozuki check` looks for the same
+mistakes without writing a site.
+
+It lists all broken links at once. Other mistakes stop it at the first one.
+
+| Kozuki says | What to do |
+| --- | --- |
+| `"…" leads to nothing` | Correct the link. The path counts from the folder of the page it is on |
+| `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
+| `SUMMARY.md needs an index.md or a README.md, which becomes the home page` | Add the home page to the list, such as `[My project](index.md)` |
+| `SUMMARY.md: "…" is listed twice` | Keep one of the two lines |
+| `… can't be read. Is it there?` | Create the file that `SUMMARY.md` or `kozuki.toml` names, or correct its path |
+| `The site can't go to "…"` | Choose an `out` that is neither the project itself nor inside the docs |
+| `… has the name of a file that Kozuki writes` | Rename your file. The site has its own `kozuki/` folder and `search.json` |
+
+Links to other websites aren't checked, because Kozuki opens no connection.

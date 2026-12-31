@@ -1,0 +1,40 @@
+# Builds the documentation, and publishes it from main as https://vss-island.github.io/kozuki/
+name: Docs
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [docs/**, kozuki.toml, "*.blood", .github/workflows/docs.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        id: docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ steps.docs.outputs.path }}
+
+  publish:
+    # Skipped until Pages is turned on in the settings of the repository, with "GitHub Actions" as its source.
+    if: github.ref == 'refs/heads/main' && (github.event.repository.has_pages || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # A newer version replaces one that is waiting, but not one that is being published.
+    concurrency:
+      group: pages
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
