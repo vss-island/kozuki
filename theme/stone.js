@@ -1,4 +1,4 @@
-/* The picture of the home page: the symbol of a project over a red sea. It comes apart and locks back together. */
+/* The picture of the home page: the symbol of a project over a calm sea. It comes apart and locks back together. */
 {
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 
@@ -34,10 +34,10 @@ float map(vec3 p){float s=max(min(trunk(p),isle(p)*.8),-p.y-2.08);vec3 id,b=vec3
 vec3 q=abs(leaf(p,id));float w=S()*.5-max(q.x,max(q.y,q.z));if(crown(id)<1.){q-=A*(.36+.11*h1(id))-.02;s=min(s,length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.02);}return min(s,max(w,0.)+.025);}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),id,l=leaf(p,id);float tr=trunk(p),is=isle(p)*.8,g=9.;
 float f=mod(T*.9,7.)-1.;float gl=.7;vec3 q=abs(l);
-if(min(tr,is)<.012&&tr<is){float a=atan(p.z,p.x)*8./3.14159,y=p.y*4.2;vec2 c=vec2(a,y),k=floor(c+.5);g=one((c-k)*1.25,vec3(k,1.),vec3(2.))*.8+.004;gl=.55+2.2*exp(-pow((p.y+2.-f)*1.7,2.));}
+if(min(tr,is)<.012&&tr<is){float a=atan(p.z,p.x)*8./3.14159,y=p.y*4.2;vec2 c=vec2(a,y),k=floor(c+.5);g=one((c-k)*1.25,vec3(k,1.),vec3(2.))*.8+.004;gl=.55+2.2*exp(-sq((p.y+2.-f)*1.7));}
 else if(is<.012){g=abs(fract(length(p.xz)*3.2-T*.25)-.5)*.3-.006;gl=.35;}
 else{vec2 u;vec3 s=id;if(q.x>q.y&&q.x>q.z){u=l.zy;s.x+=sign(l.x)*30.;}else if(q.y>q.z){u=l.xz;s.y+=sign(l.y)*30.;}else{u=l.xy;s.z+=sign(l.z)*30.;}
-g=one(u/A*1.5,s*.7,s)*1.;gl=.6+.5*step(.7,h1(id+7.))+2.*exp(-pow((length(p-vec3(0,.3,0))+2.1-f)*1.5,2.));}
+g=one(u/A*1.5,s*.7,s)*1.;gl=.6+.5*step(.7,h1(id+7.))+2.*exp(-sq((length(p-vec3(0,.3,0))+2.1-f)*1.5));}
 return etch(rock(p,d,n,h1(floor(p*60.))),g,t,gl);}`,
 
 /* Tortoise: branches grow out of the shell, and are merged back into it. */
@@ -60,7 +60,7 @@ float w=T*1.6;s=min(s,cap(p,vec3(1.35,-.1,0),vec3(1.85,.24+sin(T*.8)*.04,0),.17)
 if(p.y>.35)return s;vec3 q=p;q.z=abs(q.z);float f=p.z>0.?0.:3.14159;for(int i=0;i<2;i++){float x=i==0?.88:-.88,h=w+f+(i==0?0.:3.14159);s=min(s,cap(q,vec3(x,-.15,.72),vec3(x+sin(h)*.16,-.78+max(cos(h),0.)*.14,.76),.24));}return s;}
 float map(vec3 p){p=turn(p);vec2 c;float e,u,s=body(p)*.85;float b=plate(p,c,e);s=min(s,b);if(abs(p.y-.5)<1.4)s=min(s,max(e,0.)+.02+(O>.01?O*.05:0.));return min(s,twig(p,u)*.9);}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p);vec2 c;float e,u,b=plate(q,c,e),w=twig(q,u)*.9,s=body(q)*.85;float g=9.,gl=.7;vec3 k=rock(p,d,n,h1(floor(q*60.)));
-if(w<b&&w<s){if(u>9.)return etch(k,-1.,t,1.1+.5*sin(T*3.-u*9.));float f=fract(T*.45);float o=exp(-pow((u*1.2-f*1.5)*5.,2.));return mix(k,G*(.8+1.3*o),clamp(o+(1.-smoothstep(0.,.5,O))*.6+.12,0.,1.));}
+if(w<b&&w<s){if(u>9.)return etch(k,-1.,t,1.1+.5*sin(T*3.-u*9.));float f=fract(T*.45);float o=exp(-sq((u*1.2-f*1.5)*5.));return mix(k,G*(.8+1.3*o),clamp(o+(1.-smoothstep(0.,.5,O))*.6+.12,0.,1.));}
 if(b<s){if(O>.02&&max(ell(q-vec3(c.x*(wide()-1.),O*(.35+.5*h1(vec3(c*9.,2.))),c.y*(wide()-1.)),E),-9.)<-.012)return k+HALO*.67*(.35+.65*O);float m=wide();vec2 v=(q.xz-c*m)/.56;v*=1.+.35*length(c);vec2 y=v*2.6;g=min(one(y,vec3(c*5.,1.),vec3(c*3.,4.)),abs(e/m-.055)*1.-.006);gl=.75+1.6*sweep(p.y)+.8*O*h1(vec3(c*7.,1.));return etch(k,g,t,gl);}
 vec3 h=q-vec3(2.02,.36+sin(T*.8)*.05,0);if(q.x>1.9){float bl=step(.04,fract(T*.23));g=length(vec2(h.x-.13,h.y-.07))-.045*bl-.005;gl=1.5;}
 else if(q.y>.02){g=abs(fract(length(q.xz)*4.-T*.6)-.5)*.2-.01;gl=1.;}
@@ -102,7 +102,7 @@ float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)
 float link(vec3 p,vec3 b,float w,out float u){u=clamp(dot(p,b)/dot(b,b),0.,1.);float far=length(p-b*u);if(far>.7)return far-.25;vec3 s=vec3(sin(u*9.+T),cos(u*8.-T*.8),sin(u*7.+2.))*.07*sin(u*3.14159);s-=b*dot(s,b)/dot(b,b);return length(p-b*u-s)-w;}
 float map(vec3 p){p=turn(p);float s=length(p)-.55,n=9.,u;for(int i=0;i<6;i++){vec3 b=B[i];float l=link(p,b,.035,u);l-=.1*exp(-u*5.);s=smin(s,l,.22);n=min(n,length(p-b)-size(i));}
 s=min(s*.85,n);vec3 a=B[0],b=B[1],c=B[2],e=B[3];s=min(s,.85*link(p-a,b-a,.018,u));s=min(s,.85*link(p-b,e-b,.018,u));return 1.18*min(s,.85*link(p-c,e-c,.018,u));}
-float fire(float u,float k){float a=fract(T*.42+k*.37);return exp(-pow((u-a*1.25)*7.,2.));}
+float fire(float u,float k){float a=fract(T*.42+k*.37);return exp(-sq((u-a*1.25)*7.));}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p);vec3 k=rock(p,d,n,h1(floor(q*60.)));float snap=smoothstep(.12,0.,O)*(.5+.5*sin(T*5.));
 if(length(q)<.62){float g=facet(q,2.1,vec3(1.));return etch(k,g,t,1.+1.6*snap+.5*sin(T*2.6));}
 float best=9.,bu=0.,bk=0.,u;for(int i=0;i<6;i++){vec3 b=B[i];float r=length(q-b);if(r<size(i)+.012){float hit=fire(1.,float(i));return etch(k+hit*HALO*.48,facet(q-b,1.,vec3(float(i),2.,1.)),t,.7+2.*hit+1.5*snap);}
@@ -127,19 +127,19 @@ float torso(vec3 p){float s=ell(p-vec3(0,-.12,0),vec3(.66,.92,.52));vec3 q=p;q.x
 float map(vec3 p){p=turn(p);float s=min(torso(p),face(head(p)))*.9;vec3 b=p;b.x=abs(b.x)-1.1;if(length(b)<1.75)for(int i=0;i<6;i++)s=min(s,plume(p,float(i)));else s=min(s,length(b)-1.6);return s*1.16;}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p),h=head(q);vec3 k=rock(p,d,n,h1(floor(q*60.)));float f=face(h)*.9,b=torso(q)*.9,w=9.,j=0.;for(int i=0;i<6;i++){float e=plume(q,float(i));if(e<w){w=e;j=float(i);}}
 float g=9.,gl=.8;
-if(w<f&&w<b){vec3 v=feather(q,j);float c=v.x*5.2,z=floor(c+.5);g=min(one(vec2((c-z)*1.2,v.y*5.6),vec3(z,j,1.),vec3(sign(q.x),4.,2.))*.8,9.);if(v.x<.2)g=9.;gl=.6+2.2*exp(-pow((v.x-fract(T*.35+j*.05)*2.6+.3)*2.6,2.));return etch(k,g,t,gl);}
+if(w<f&&w<b){vec3 v=feather(q,j);float c=v.x*5.2,z=floor(c+.5);g=min(one(vec2((c-z)*1.2,v.y*5.6),vec3(z,j,1.),vec3(sign(q.x),4.,2.))*.8,9.);if(v.x<.2)g=9.;gl=.6+2.2*exp(-sq((v.x-fract(T*.35+j*.05)*2.6+.3)*2.6));return etch(k,g,t,gl);}
 if(f<b){vec3 e=h;e.x=abs(e.x);vec3 y=e-vec3(.25,.04,-.42);y.xz*=rot(-.32);float r=length(y.xy);if(h.z<-.3&&r<.25&&length(h-vec3(0,-.14,-.54))>.17){float bl=step(.05,fract(T*.19));g=min(abs(r-.19)-.016,r-(.05+.06*open())*bl);if(bl<.5)g=min(g,max(abs(y.y)-.012,r-.13));return etch(k,g,t,1.3+.7*open());}
 g=h.z<0.?abs(length(vec2(e.x-.25,e.y-.04))-.33)-.012:9.;return etch(k,g,t,.6);}
 if(q.z<.1){vec2 v=vec2(q.x*4.6,(q.y+.1)*4.6);v.x+=.5*mod(floor(v.y+.5),2.);vec2 z=floor(v+.5);vec2 b2=z/4.6;b2.x-=.5*mod(z.y,2.)/4.6;g=length((b2-vec2(0,-.2))/vec2(.5,.62))<1.?one((v-z)*1.35,vec3(z,3.),vec3(6.))*.75:9.;gl=.65+1.6*sweep(p.y);}
 return etch(k,g,t,gl);}`
 };
 const says={
-stone:'A carved stone cube floats over a red sea. It splits into shards, then locks back into one block.',
-tree:'A great tree stands in a red sea. The carved blocks of its crown drift apart, then close again.',
-tortoise:'A tortoise walks over a red sea. The plates of its shell lift, a glowing tree of branches grows out, and then both fold back in.',
-apple:'A carved apple floats over a red sea around a glowing core. It opens, sends out small blocks and takes them back in.',
-neuron:'A neuron floats over a red sea. Signals run from its body to the nodes around it.',
-owl:'A carved owl hovers over a red sea. It spreads its wings, then folds them again.'};
+stone:'A carved stone cube floats over a calm sea. It splits into shards, then locks back into one block.',
+tree:'A great tree stands in a calm sea. The carved blocks of its crown drift apart, then close again.',
+tortoise:'A tortoise walks over a calm sea. The plates of its shell lift, a glowing tree of branches grows out, and then both fold back in.',
+apple:'A carved apple floats over a calm sea around a glowing core. It opens, sends out small blocks and takes them back in.',
+neuron:'A neuron floats over a calm sea. Signals run from its body to the nodes around it.',
+owl:'A carved owl hovers over a calm sea. It spreads its wings, then folds them again.'};
 
 /* The colours of the scene in every theme: what the red turns into, and the light of the carved signs with its halo. White stays white. */
 const colors={
@@ -162,6 +162,7 @@ const vec3 G=${vec(glow)},HALO=${vec(halo)};
 vec3 tint(vec3 c){return ${turn};}
 float h1(vec3 p){p=fract(p*vec3(.1031,.1130,.1370)+.071);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+float sq(float x){return x*x;}
 float map(vec3 p);
 vec3 nor(vec3 p){vec2 e=vec2(.002,-.002);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
 float bar(vec2 p,vec2 b){vec2 d=abs(p)-b;return max(d.x,d.y);}
@@ -176,7 +177,7 @@ vec3 c=mix(vec3(.93,.10,.10),vec3(.20,.008,.04),smoothstep(-.02,.62,d.y));c=mix(
 c=mix(c,vec3(1.,.80,.70),smoothstep(.335,.330,r)*(.72+.28*smoothstep(-.1,.45,d.y)));
 float x=d.x/d.z;float m=.035+.055*sin(x*3.1+1.)+.03*sin(x*7.3)+.012*sin(x*19.);c=mix(c,vec3(.62,.03,.075),smoothstep(.003,-.003,d.y-m*.8));
 float m2=.012+.05*sin(x*2.3+4.)+.018*sin(x*11.);return tint(mix(c,vec3(.36,.012,.045),smoothstep(.003,-.003,d.y-m2*.8)));}
-float sweep(float y){return exp(-pow((y-mod(T*.55,6.)+2.4)*3.2,2.));}
+float sweep(float y){return exp(-sq((y-mod(T*.55,6.)+2.4)*3.2));}
 vec3 rock(vec3 p,vec3 d,vec3 n,float gr){float fr=pow(1.-max(dot(n,-d),0.),3.);
 vec3 c=vec3(.085,.012,.022)*(.75+.35*gr);c+=vec3(.42,.035,.05)*max(dot(n,normalize(vec3(-.55,.55,-.6))),0.);c+=vec3(.9,.16,.12)*max(dot(n,normalize(vec3(.3,.25,1.))),0.)*.7;
 c=tint(c);c+=sky(reflect(d,n))*fr*.65;return c*(.7+.3*smoothstep(-1.6,1.4,p.y));}
@@ -184,7 +185,7 @@ vec3 etch(vec3 c,float g,float t,float glow){float w=.0016*t+.002,on=smoothstep(
 ${symbols[name]}${symbols[name].includes('void pre()')?'':' void pre(){}'}
 float hit(vec3 o,vec3 d,int n){float b=dot(o,d),c=dot(o,o)-reach(),q=b*b-c;if(q<0.)return -1.;q=sqrt(q);float t=max(-b-q,0.),e=-b+q;if(e<0.)return -1.;
 for(int i=0;i<96;i++){if(i>=n)break;float s=map(o+d*t);if(s<.0015*t+.0005)return t;t+=s*.85;if(t>e)break;}return -1.;}
-void main(){pre();vec2 v=(gl_FragCoord.xy-R*C)/(Z>.9?R.y:min(R.y*.62,R.x*Z));vec3 o=vec3(0,.35,Z>.9?-7.6:-6.4),d=normalize(vec3(v*1.02,1.35));
+void main(){pre();vec2 v=(gl_FragCoord.xy-R*C)/(Z>.9?min(R.y,R.x*.55):min(R.y*.62,R.x*Z));vec3 o=vec3(0,.35,Z>.9?-7.6:-6.4),d=normalize(vec3(v*1.02,1.35));
 o.y+=.0;vec3 col;vec3 of=at();
 float t=hit(o-of,d,96);
 if(t>0.)col=skin(o-of+d*t,d,t);
