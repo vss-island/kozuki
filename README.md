@@ -108,6 +108,7 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
 
 - **Diagrams** in a code block with the language `mermaid`. They become pictures when the site is built.
 - **Drawings** of [Excalidraw](https://excalidraw.com), shown like a picture: `![What it shows](images/drawing.excalidraw)`.
+- **Formulas** in the language of TeX: `$x^2$`, or `$$` around lines of their own. Browsers draw them without JavaScript.
 - **Boxes of VitePress:** `::: tip Title` up to a line of `:::`. There are `info`, `tip`, `warning`, `danger` and `details`.
   A box in a list needs the indent of its list item.
 - **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
