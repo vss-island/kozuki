@@ -10,6 +10,8 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | `"…" leads to nothing` | Correct the link. The path counts from the folder of the page it is on |
 | `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
 | `kozuki.toml: there is no symbol "…"`, or no theme | Pick one from the list in the message. [What they look like](settings.md#symbols-and-themes) |
+| `… has a mistake`, with the name of your theme | Correct the line that the message names. [How to write a theme](write/theme.md) |
+| `… is a program in Blood, and Blood isn't installed` | [Install Blood](https://github.com/anomalyco/blood#get-started). Only a theme of your own needs it |
 | `SUMMARY.md needs an index.md or a README.md, which becomes the home page` | Add the home page to the list, such as `[My project](index.md)` |
 | `SUMMARY.md: "…" is listed twice` | Keep one of the two lines |
 | `… can't be read. Is it there?` | Create the file that `SUMMARY.md` or `kozuki.toml` names, or correct its path |

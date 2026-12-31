@@ -11,6 +11,7 @@
 
 - [Pages and the home page](write/pages.md)
 - [What Markdown can do](write/markdown.md)
+- [A theme of your own](write/theme.md)
 
 # Reference
 

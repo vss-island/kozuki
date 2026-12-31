@@ -47,7 +47,7 @@ priv struct Answer {
 priv fn html(status: u16, text: str) -> Answer { Answer { status, kind: kind_of(".html"), body: std.bytes.of_str(text) } }
 
 /// The answer to a request for `path`, which starts with a slash.
-priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs } {
+priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     try {
         let b = build(dir)?
         let now = state(b)?
@@ -79,7 +79,7 @@ priv fn broken(path: str, message: str) -> Answer {
     else { html(500, page_of_text("Something needs a fix", message, now)) }
 }
 
-priv layer Preview(move dir: str): http.App needs { std.sys.Fs } {
+priv layer Preview(move dir: str): http.App needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { b.add(.Get, "/", 0)? }
 
     fn handle(mut req: http.Request) -> http.Response {
@@ -89,6 +89,6 @@ priv layer Preview(move dir: str): http.App needs { std.sys.Fs } {
 }
 
 /// Serves the docs of the project in `dir` to this computer, until someone stops the program.
-pub fn serve(dir: str, port: u16) needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, http.RouteConflict } {
+pub fn serve(dir: str, port: u16) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, http.RouteConflict } {
     provide { Preview(dir.clone()) } { http.serve(port)? }
 }

@@ -22,6 +22,25 @@ priv struct Index {
     pub pages: Vec<IndexPage>
 }
 
+/// What the script of the home page needs to know about the theme.
+@derive(std.Json)
+priv struct Picture {
+    pub shader: str
+    pub sharp: bool
+    pub land: Vec<look.Part>
+    pub light: look.Light
+    pub paint: look.Paint
+    pub stars: bool
+    pub scenery: str
+}
+
+priv fn Picture.of(t: look.Theme) -> Picture {
+    Picture {
+        shader: t.symbol.shader.clone(), sharp: t.symbol.sharp, land: t.symbol.land.clone()
+        light: kozuki.shades.light_of(t), paint: kozuki.shades.paint_of(t), stars: t.stars, scenery: t.scenery.clone()
+    }
+}
+
 /// A file of the finished site.
 pub struct File {
     pub path: str
@@ -30,7 +49,7 @@ pub struct File {
 
 /// The name that decides the sign of a page. When the sign it gives is in `taken`, another one is drawn. After 100
 /// draws, pages share one.
-priv fn sign_name(symbol: str, file: str, mut taken: Set<str>) -> str {
+priv fn sign_name(symbol: look.Symbol, file: str, mut taken: Set<str>) -> str {
     let name = kozuki.text.swap_end(file, ".md", "").replace("/", "-")
     for i in 0..100 {
         let drawn = if i == 0 { name.clone() } else { "$name $i" }
@@ -83,12 +102,12 @@ priv fn next_links(c: Config, pages: Vec<Page>, at: u64) -> str {
     if at > 0 && pages[at - 1].url != "index.html" {
         let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at - 1].url))
         let title = kozuki.text.escape(pages[at - 1].entry.title)
-        out.push("<a href=\"$href\">${kozuki.glyph.svg(c.symbol, pages[at - 1].sign_name)}<span><small>Previous</small>$title</span></a>")
+        out.push("<a href=\"$href\">${kozuki.glyph.svg(c.look.symbol, pages[at - 1].sign_name)}<span><small>Previous</small>$title</span></a>")
     }
     if at + 1 < pages.len() {
         let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at + 1].url))
         let title = kozuki.text.escape(pages[at + 1].entry.title)
-        out.push("<a class=\"n\" href=\"$href\"><span><small>Next</small>$title</span>${kozuki.glyph.svg(c.symbol, pages[at + 1].sign_name)}</a>")
+        out.push("<a class=\"n\" href=\"$href\"><span><small>Next</small>$title</span>${kozuki.glyph.svg(c.look.symbol, pages[at + 1].sign_name)}</a>")
     }
     out
 }
@@ -138,7 +157,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
         ("SEED", "${seed(c.title)}"),
-        ("SYMBOL", c.symbol.clone()),
+        ("SAYS", kozuki.text.escape(c.look.symbol.says)),
         ("LEAD", lead),
         ("ACTIONS", actions),
         ("START", if p.intro.is_empty() { "" } else { "<div class=\"start\">${p.intro}</div>\n" }),
@@ -155,7 +174,7 @@ priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
         ("SECTION", kozuki.text.escape(p.entry.section)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(p.entry.title)),
-        ("SIGN", kozuki.glyph.svg(c.symbol, p.sign_name)),
+        ("SIGN", kozuki.glyph.svg(c.look.symbol, p.sign_name)),
         ("HTML", p.html.clone()),
         ("SOURCE", source),
         ("NEXT", next.clone()),
@@ -176,10 +195,6 @@ priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
     wrap(c, p, logo, page_main(c, pages, p, ""))
 }
 
-/// Different after every change to the theme. Browsers keep files for a while, and an address with another version makes
-/// them get the new ones.
-priv fn version() -> str { "${std.hash.xxh64(std.bytes.of_str("${kozuki.theme.CSS}${kozuki.theme.JS}${kozuki.theme.STONE}"), 1)}" }
-
 priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let home = p.url == "index.html"
     let root = if p.url == "404.html" { kozuki.text.escape(c.base) } else { kozuki.text.to_root(p.url) }
@@ -187,8 +202,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
         ("ROOT", root.clone()),
-        ("VERSION", version()),
-        ("PALETTE", c.theme.clone()),
+        ("VERSION", c.version.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
         ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),
@@ -196,7 +210,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
         ("MAIN", main.clone()),
-        ("SCRIPT", if home { "<script src=\"kozuki/stone.js?v=${version()}\"></script>\n" } else { "" }),
+        ("SCRIPT", if home { "<script src=\"kozuki/stone.js?v=${c.version}\"></script>\n" } else { "" }),
     ])
 }
 
@@ -214,7 +228,7 @@ pub fn search_index(c: Config, pages: Vec<Page>) -> str {
         for h in p.headings { headings.push(IndexHeading { id: h.id.clone(), text: h.text.clone() }) }
         out.push(IndexPage {
             url: kozuki.text.encode(p.url), title: p.entry.title.clone(), section: p.entry.section.clone()
-            sign: std.text.join(kozuki.glyph.strokes(c.symbol, p.sign_name), "|"), headings, words: one_space(p.words)
+            sign: std.text.join(kozuki.glyph.strokes(c.look.symbol, p.sign_name), "|"), headings, words: one_space(p.words)
         })
     }
     std.json.encode(Index { pages: out })
@@ -280,11 +294,12 @@ priv fn under(path: str, folder: str) -> bool { path == folder || folder == "/" 
 
 /// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
 /// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
-pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
+pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
     let c = Config.parse(read(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
     let source = std.path.normalize(std.path.join(dir, c.source))
     let (top, folder) = repository(dir)?
     c.folder = folder
+    if !c.theme_file.is_empty() { c.look = kozuki.own.theme(c.theme_file, read(std.path.join(dir, c.theme_file), c.theme_file)?)? }
     let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
     let (from, target) = (real(source)?, real(out)?)
     if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
@@ -299,6 +314,8 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         tagline: !c.tagline.is_empty()
     }
     find_assets(source, "", mut site.assets, mut site.others)?
+    // The theme makes the site, and isn't a part of it.
+    let _ = site.assets.remove(std.path.relative(std.path.normalize(c.source), std.path.normalize(c.theme_file)))
     for e in list {
         let url = url_of(e.file)
         if site.pages.lookup(url) is .Some(other) { fail Problem { message: "${e.file} and $other would both become $url. Keep one of them" } }
@@ -320,7 +337,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         let text = read("$source/${e.file}", "${c.source}/${e.file}")?
         let home = url_of(e.file) == "index.html"
         let page = render(move e, text, site, home)
-        if !home { page.sign_name = sign_name(c.symbol, page.entry.file, mut taken) }
+        if !home { page.sign_name = sign_name(c.look.symbol, page.entry.file, mut taken) }
         pages.push(page)
     }
     let wrong = broken_links(pages)
@@ -332,10 +349,15 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         }
     }
     if !wrong.is_empty() { fail Problem { message: std.text.join(wrong, "\n") } }
+    let css = "${kozuki.theme.CSS}${kozuki.shades.css(c.look)}${c.look.css}"
+    let stone = "const look=${std.json.encode(Picture.of(c.look))};\n${kozuki.theme.STONE}"
+    // Different after every change to the theme. Browsers keep files for a while, and an address with another version
+    // makes them get the new ones.
+    c.version = "${std.hash.xxh64(std.bytes.of_str("$css${kozuki.theme.JS}$stone"), 1)}"
     let files: Vec<File> = [
-        File { path: "kozuki/kozuki.css", text: kozuki.theme.CSS }
+        File { path: "kozuki/kozuki.css", text: css }
         File { path: "kozuki/kozuki.js", text: kozuki.theme.JS }
-        File { path: "kozuki/stone.js", text: kozuki.theme.STONE }
+        File { path: "kozuki/stone.js", text: stone }
         File { path: "search.json", text: search_index(c, pages) }
     ]
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
@@ -373,7 +395,7 @@ priv fn make_folder(out: str, path: str, mut made: Set<str>) needs { std.sys.Fs 
 test "pages whose names give the same sign get signs that differ" {
     let taken: Set<str> = Set.new()
     let names: Set<str> = Set.new()
-    for i in 0..200 { assert names.insert(sign_name("stone", "page-$i.md", mut taken)) }
+    for i in 0..200 { assert names.insert(sign_name(look.stone(), "page-$i.md", mut taken)) }
     assert taken.len() == 200
     assert names.contains("page-0")
 }

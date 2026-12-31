@@ -1,4 +1,5 @@
 title = "Example"
+theme = "docs/theme.blood"
 tagline = "A small site that shows what Kozuki makes of a folder of Markdown."
 
 [[action]]

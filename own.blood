@@ -1,0 +1,109 @@
+/// A project's own theme: a Blood file with a function `theme` that returns a `look.Theme`.
+///
+/// Kozuki compiles it in a package without any rights, next to a small program that prints the theme. So the compiler
+/// itself makes sure that the file can't read files, start programs or use the network. All it can do is return a theme.
+namespace kozuki.own
+
+priv const MAIN: str = """
+namespace printer
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let made: look.Theme = theme.theme()
+    std.sys.Stdio.write_out(std.json.encode(made)) ?? ()
+    0
+}
+"""
+
+/// Half a minute is far more than a theme needs, so one that never ends doesn't hold up a build.
+priv const LIMIT: u64 = 30_000_000_000
+
+/// The files that the compiler gets for the theme `text`.
+priv fn package(text: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = [
+        ("workspace.blood", "Workspace { members: [\"look\", \"theme\", \"printer\"] }\n")
+        ("look/package.blood", "Package { name: \"look\", caps: [] }\n")
+        ("theme/package.blood", "Package { name: \"theme\", caps: [], deps: [Dep { name: \"look\", caps: [] }] }\n")
+        ("printer/package.blood", "Package { name: \"printer\", entry: \"printer.main\", caps: [.Stdio], deps: [Dep { name: \"look\", caps: [] }, Dep { name: \"theme\", caps: [] }] }\n")
+        ("printer/main.blood", MAIN)
+        ("theme/theme.blood", text.clone())
+    ]
+    for (file, source) in kozuki.theme.LOOK { out.push(("look/$file", source.clone())) }
+    out
+}
+
+/// Where files that can be made again go.
+priv fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
+    if std.sys.Env.var("XDG_CACHE_HOME") is .Some(c) && !c.is_empty() { return "$c/kozuki" }
+    if std.sys.Env.var("HOME") is .Some(h) && !h.is_empty() { return "$h/.cache/kozuki" }
+    fail kozuki.Problem { message: "Kozuki needs a folder for the theme. Set HOME or XDG_CACHE_HOME" }
+}
+
+priv fn run(program: str, folder: str) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let c = std.sys.command(program)
+    c.args = ["run", "--dev", "printer.main"]
+    c.cwd = folder.clone()
+    c.timeout_ns = LIMIT
+    std.sys.Process.run_status(c)?
+}
+
+/// Runs the compiler from `PATH`, or from where its installer puts it.
+priv fn compiled(file: str, folder: str) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { kozuki.Problem } {
+    let home = std.sys.Env.var("HOME") ?? ""
+    for program in ["blood", "$home/.blood/bin/blood"] {
+        let r = try run(program, folder)
+        if r is .Ok(out) { return out.clone() }
+    }
+    fail kozuki.Problem { message: "$file is a program in Blood, and Blood isn't installed. Get it from https://github.com/anomalyco/blood#get-started" }
+}
+
+/// The theme that `text` makes. `file` is its name in messages.
+pub fn theme(file: str, text: str) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
+    let files = package(text)
+    let h = std.hash.Xxh64.new(0)
+    for (path, source) in files { h.update(std.bytes.of_str(path)); h.update(std.bytes.of_str(source)) }
+    let folder = "${cache()?}/theme-${h.finish()}"
+    for (path, source) in files {
+        std.sys.Fs.make_dir_all("$folder/${kozuki.text.folder(path)}")?
+        std.sys.write_text("$folder/$path", source)?
+    }
+    let out = compiled(file, folder)?
+    if out.timed_out { fail kozuki.Problem { message: "$file takes too long. Does it have a loop that never ends?" } }
+    if !(out.status is .Code { code: 0 }) {
+        let why = out.stderr.replace("theme/theme.blood", file).trim()
+        let hint = if why.contains("service_wiring") || why.contains("capability") { "\n\nA theme can only return a look.Theme. It has no access to files, the network or other programs." } else { "" }
+        fail kozuki.Problem { message: "$file has a mistake:\n\n$why$hint" }
+    }
+    let t: look.Theme = try { std.json.decode(out.stdout)? } catch {
+        _ => fail kozuki.Problem { message: "$file printed something, so its theme can't be read" },
+    }
+    check(file, t)?
+    t
+}
+
+/// Finds mistakes that the compiler can't know about.
+pub fn check(file: str, t: look.Theme) fails { kozuki.Problem } {
+    let colours: Vec<(str, str)> = [("accent", t.accent.clone()), ("glow", t.glow.clone())]
+    if t.light is .Some(l) { for c in [("rock", l.rock.clone()), ("sign", l.sign.clone()), ("halo", l.halo.clone())] { colours.push(c.clone()) } }
+    if t.paint is .Some(p) {
+        for c in [
+            ("sky_top", p.sky_top.clone()), ("sky", p.sky.clone()), ("horizon", p.horizon.clone()), ("sun", p.sun.clone())
+            ("far", p.far.clone()), ("near", p.near.clone()), ("grass_dark", p.grass_dark.clone()), ("grass_light", p.grass_light.clone())
+            ("bloom", p.bloom.clone()), ("leaf_dark", p.leaf_dark.clone()), ("leaf_light", p.leaf_light.clone())
+        ] { colours.push(c.clone()) }
+    }
+    for (name, c) in colours {
+        if kozuki.shades.parts(c) is .None { fail kozuki.Problem { message: "$file: $name is \"$c\", which isn't a colour such as \"#cf0a26\"" } }
+    }
+    for (name, start) in [("at", "vec3 at("), ("reach", "float reach("), ("map", "float map("), ("skin", "vec3 skin(")] {
+        if !t.symbol.shader.contains(start) { fail kozuki.Problem { message: "$file: the GLSL of the symbol needs the function $name, which starts with \"$start\"" } }
+    }
+    if !t.scenery.is_empty() && !t.scenery.contains("vec3 scenery(") { fail kozuki.Problem { message: "$file: the GLSL of the scenery needs a function that starts with \"vec3 scenery(\"" } }
+    if t.symbol.always.is_empty() && t.symbol.choices.is_empty() { fail kozuki.Problem { message: "$file: the symbol has no signs for the pages. Add them with .signs(…)" } }
+    for s in [t.symbol.always.clone(), std.text.join(t.symbol.choices, "|")] {
+        for i in 0..s.len() {
+            let c = s.byte(i)
+            let ok = c >= 97 && c <= 122 || c >= 65 && c <= 90 || c >= 48 && c <= 57 || c == 32 || c == 44 || c == 45 || c == 46 || c == 124
+            if !ok { fail kozuki.Problem { message: "$file: a stroke of the signs has a character that no path of an SVG has: \"$s\"" } }
+        }
+    }
+}

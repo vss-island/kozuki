@@ -1,0 +1,130 @@
+/// What a theme file works with. A theme is a value: its colours, and the picture of the home page.
+///
+/// Every function here takes a theme or a symbol and gives back a changed one, so they can follow each other.
+namespace look
+
+/// How a site looks.
+@derive(std.Json)
+pub struct Theme {
+    /// The colour of the whole site, such as `#cf0a26`. All shades of the pages are made from it.
+    pub accent: str
+    /// The colour of the page signs, and of links on dark ground.
+    pub glow: str
+    pub symbol: Symbol
+    /// The light on the symbol. Without it, it is made from `accent` and `glow`.
+    pub light: Option<Light>
+    /// The colours of the landscape. Without them, they are made from `accent`.
+    pub paint: Option<Paint>
+    pub stars: bool
+    /// GLSL that paints over the landscape, or empty.
+    pub scenery: str
+    /// CSS that comes after the styles of Kozuki, or empty.
+    pub css: str
+}
+
+/// What moves in the picture of the home page, and the signs of the pages in the same style.
+@derive(std.Json)
+pub struct Symbol {
+    /// What the picture shows, for people who don't see it.
+    pub says: str
+    /// GLSL with the functions `at`, `reach`, `map` and `skin`.
+    pub shader: str
+    pub land: Vec<Part>
+    /// The strokes that every sign has.
+    pub always: str
+    /// Places in the sign. Each one takes one of its strokes, which have a bar between them.
+    pub choices: Vec<str>
+    /// Whether it is drawn with more dots. Only for a shader that is quick.
+    pub sharp: bool
+}
+
+/// Something in the landscape.
+@derive(std.Json, Copy)
+pub enum Part {
+    /// Lilies in the grass, instead of plumes.
+    Lilies
+    /// A wooden gate at the end of the field.
+    Gate
+    /// Three trees, near and far.
+    Trees
+    /// A wood that the symbol stands behind.
+    Forest
+    /// Water with some reeds, instead of a meadow.
+    Water
+    /// Towers of rock, instead of a high mountain.
+    Towers
+    /// Fireflies, instead of leaves in the wind.
+    Fireflies
+}
+
+/// The light on the symbol.
+@derive(std.Json)
+pub struct Light {
+    pub rock: str
+    /// The light of the carved signs, and what it throws around them.
+    pub sign: str
+    pub halo: str
+}
+
+/// The colours of the landscape, as the eye sees them.
+@derive(std.Json)
+pub struct Paint {
+    pub sky_top: str
+    pub sky: str
+    pub horizon: str
+    pub sun: str
+    /// The mountains.
+    pub far: str
+    pub near: str
+    pub grass_dark: str
+    pub grass_light: str
+    pub bloom: str
+    pub leaf_dark: str
+    pub leaf_light: str
+}
+
+/// A theme made from two colours. Its symbol is the stone.
+pub fn theme(accent: str, glow: str) -> Theme {
+    Theme { accent: accent.clone(), glow: glow.clone(), symbol: stone(), light: .None, paint: .None, stars: false, scenery: "", css: "" }
+}
+
+/// Shows `symbol` on the home page, in its own landscape.
+pub fn Theme.showing(move t: Theme, move symbol: Symbol) -> Theme { t.symbol = symbol; t }
+
+/// Sets the light on the symbol.
+pub fn Theme.lit_by(move t: Theme, move light: Light) -> Theme { t.light = .Some(light); t }
+
+/// Sets the colours of the landscape.
+pub fn Theme.painted(move t: Theme, move paint: Paint) -> Theme { t.paint = .Some(paint); t }
+
+/// Puts stars in the sky.
+pub fn Theme.starry(move t: Theme) -> Theme { t.stars = true; t }
+
+/// Paints over the landscape with GLSL: a function `vec3 scenery(vec2 p, vec3 c, float px)` that gives the new colour of
+/// the place `p`, where `c` is the old one.
+pub fn Theme.scenery(move t: Theme, glsl: str) -> Theme { t.scenery = glsl.clone(); t }
+
+/// Adds CSS after the styles of Kozuki.
+pub fn Theme.css(move t: Theme, css: str) -> Theme { t.css = css.clone(); t }
+
+/// A symbol from GLSL. It has no landscape parts and no signs yet.
+pub fn symbol(says: str, shader: str) -> Symbol {
+    Symbol { says: says.clone(), shader: shader.clone(), land: [], always: "", choices: [], sharp: false }
+}
+
+/// Says what the picture shows, for people who don't see it.
+pub fn Symbol.says(move s: Symbol, text: str) -> Symbol { s.says = text.clone(); s }
+
+/// Chooses what is in the landscape, instead of what was there.
+pub fn Symbol.stands_in(move s: Symbol, land: [Part]) -> Symbol { s.land = [p for p in land]; s }
+
+/// Sets the signs of the pages, as paths of an SVG of 104 by 104 with a bar between them. Every sign has the strokes in
+/// `always`. For each place in `choices`, the name of the page picks one stroke. A stroke can be empty.
+pub fn Symbol.signs(move s: Symbol, always: str, choices: [str]) -> Symbol {
+    s.always = always.clone()
+    s.choices = [c.clone() for c in choices]
+    s
+}
+
+/// Draws the symbol with more dots.
+pub fn Symbol.sharp(move s: Symbol) -> Symbol { s.sharp = true; s }

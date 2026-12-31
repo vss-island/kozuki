@@ -15,24 +15,31 @@ runs:
       shell: bash
       env:
         SOURCE: ${{ github.action_path }}
+        DIRECTORY: ${{ inputs.directory }}
       run: |
+        # A project's own theme needs Blood, also when the program is in the cache.
+        if grep -Eq '^[[:space:]]*theme[[:space:]]*=.*\.blood' "$DIRECTORY/kozuki.toml"; then echo "theme=own" >> "$GITHUB_OUTPUT"; fi
         # The program only changes with its source, so the cache is named after that.
         cd "$SOURCE"
-        echo "key=$(cat ./*.blood package.lock | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+        echo "key=$(cat ./*.blood look/*.blood look/*/*.blood package.lock | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
         echo "version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' package.blood)" >> "$GITHUB_OUTPUT"
     - id: cache
       uses: actions/cache@v4
       with:
         path: ~/.kozuki/bin
         key: kozuki-${{ runner.os }}-${{ runner.arch }}-${{ steps.source.outputs.key }}
-    - if: steps.cache.outputs.cache-hit != 'true'
+    - if: steps.cache.outputs.cache-hit != 'true' || steps.source.outputs.theme == 'own'
       shell: bash
       env:
-        SOURCE: ${{ github.action_path }}
         VERSION: ${{ steps.source.outputs.version }}
       run: |
         curl -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v$VERSION/tools/install/install.sh" -o "$RUNNER_TEMP/install-blood.sh"
         sh "$RUNNER_TEMP/install-blood.sh" --version "$VERSION"
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}
+      run: |
         mkdir -p ~/.kozuki/bin
         cd "$SOURCE"
         "$HOME/.blood/bin/blood" build -o "$HOME/.kozuki/bin/kozuki"
