@@ -8,7 +8,7 @@ The Kozuki are the family that carved the poneglyphs, and passed the craft down 
 **[Read the documentation](https://vsslog.dev/kozuki/)**, a site that Kozuki builds from [`docs/`](docs/index.md).
 
 - **Every page is plain HTML,** so it can be read without JavaScript and hosted anywhere, also in a subfolder.
-- **Every page has a sign of its own,** carved from its name.
+- **Every page has a sign of its own,** carved from its name in the style of the project.
 - **A broken link stops the build,** and so does a link to a heading that doesn't exist.
 - **It reads the `SUMMARY.md` of mdBook** and keeps its addresses and anchors, so existing links go on working.
 
@@ -74,7 +74,7 @@ As in mdBook, a `README.md` is the index of its folder:
 The home page starts with a picture, the title and the first paragraph of `index.md`. What else comes before its first
 section stands right below the picture, and every section gets a band of its own.
 
-The picture is an animation. There are [six symbols and six colour themes](docs/settings.md#symbols-and-themes) to choose from.
+The picture is an animation. There are [seven symbols and seven colour themes](docs/settings.md#symbols-and-themes) to choose from.
 
 Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 

@@ -28,7 +28,10 @@ motion, it stands still.
 | `"tortoise"` | A tortoise with branches that grow out of its shell |
 | `"apple"` | An apple of metal ribs around a glowing core |
 | `"neuron"` | A neuron that sends signals to the nodes around it |
+| `"chisel"` | A hammer and a chisel that carve signs into a stone |
 | `"owl"` | An owl that spreads its wings |
+
+The symbol also decides what the signs of the pages look like: with `"tree"`, every page has a small tree of its own.
 
 A theme colours every page, in light and dark. Any theme goes with any symbol:
 
@@ -39,6 +42,7 @@ A theme colours every page, in light and dark. Any theme goes with any symbol:
 | `"ember"` | Burnt orange and ice |
 | `"lagoon"` | Teal and pale gold |
 | `"cobalt"` | Blue and ice |
+| `"obsidian"` | Dark stone and gold |
 | `"orchid"` | Violet and ice |
 
 ## Buttons
