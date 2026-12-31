@@ -1,3 +1,4 @@
+/*! Kozuki, MIT License: see license.txt in this folder. */
 /* What a page can do beyond being read: search, copy, a menu on phones, and light or dark. */
 {
 const $ = i => document.getElementById(i), root = document.documentElement, base = root.dataset.root;

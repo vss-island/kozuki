@@ -358,6 +358,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         File { path: "kozuki/kozuki.css", text: css }
         File { path: "kozuki/kozuki.js", text: kozuki.theme.JS }
         File { path: "kozuki/stone.js", text: stone }
+        File { path: "kozuki/license.txt", text: kozuki.theme.LICENSE }
         File { path: "search.json", text: search_index(c, pages) }
     ]
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }

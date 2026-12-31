@@ -124,3 +124,13 @@ blood test
 ## Not here yet
 
 - Fonts that are part of the site: they come from Google Fonts
+
+## License
+
+[MIT](LICENSE). Every site gets a copy of the notices as `kozuki/license.txt`, so you don't have to add anything. The text
+of your documentation stays yours.
+
+The built program also contains parts of Blood, which is under the MIT License too. If you pass the program on, add
+[Blood's license](https://github.com/anomalyco/blood/blob/v0.0.28/LICENSE), its
+[third-party notices](https://github.com/anomalyco/blood/blob/v0.0.28/THIRD-PARTY-NOTICES.md) and the
+[Unicode license](https://github.com/anomalyco/blood/blob/v0.0.28/UNICODE-LICENSE.txt).
