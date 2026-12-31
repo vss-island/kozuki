@@ -131,6 +131,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
         ("SEED", "${seed(c.title)}"),
+        ("SYMBOL", c.symbol.clone()),
         ("LEAD", lead),
         ("ACTIONS", actions),
         ("START", if p.intro.is_empty() { "" } else { "<div class=\"start\">${p.intro}</div>\n" }),
@@ -175,6 +176,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
         ("ROOT", root.clone()),
+        ("PALETTE", c.theme.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
         ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),

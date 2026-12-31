@@ -9,6 +9,7 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | --- | --- |
 | `"…" leads to nothing` | Correct the link. The path counts from the folder of the page it is on |
 | `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
+| `kozuki.toml: there is no symbol "…"`, or no theme | Pick one from the list in the message. [What they look like](settings.md#symbols-and-themes) |
 | `SUMMARY.md needs an index.md or a README.md, which becomes the home page` | Add the home page to the list, such as `[My project](index.md)` |
 | `SUMMARY.md: "…" is listed twice` | Keep one of the two lines |
 | `… can't be read. Is it there?` | Create the file that `SUMMARY.md` or `kozuki.toml` names, or correct its path |
