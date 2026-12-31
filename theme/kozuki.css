@@ -128,6 +128,14 @@ code:has(>:is(.plus,.minus)) .l{position:relative;padding-left:35px}
 .cards a:not(.card){position:relative}
 #k-bands .cards li a{color:var(--link)}#k-bands .cards a.card{color:var(--ink)}
 .cards .glyph{display:block;width:46px;height:46px;margin-bottom:14px;stroke:var(--link);stroke-width:7}
+math{font-family:"STIX Two Math","Cambria Math","Latin Modern Math","Noto Sans Math",math;font-size:1.08em}
+.formula{display:flex;align-items:center;margin:28px 0;overflow-x:auto;scrollbar-width:thin}.formula math{flex:1 0 auto;padding-block:4px}.formula>span{flex:none;padding-left:24px}
+math *{box-sizing:content-box;min-width:auto}.eq mtd{padding-inline:0}.eq mtd:nth-child(2n+3){padding-left:2em}.tight mtd{padding:.1em .2em}
+mtd.before{border-left:1px solid}mtd.after{border-right:1px solid}mtd.above{border-top:1px solid}mtd.below{border-bottom:1px solid}
+.boxed{border:1px solid;padding:.35em}math .label{padding:0}
+math .up{--up:linear-gradient(to bottom right,#0000 calc(50% - .6px),currentColor calc(50% - .6px) calc(50% + .6px),#0000 calc(50% + .6px))}
+math .down{--down:linear-gradient(to top right,#0000 calc(50% - .6px),currentColor calc(50% - .6px) calc(50% + .6px),#0000 calc(50% + .6px))}
+math :is(.up,.down){background:var(--up,none),var(--down,none)}
 details{margin:24px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary:before{content:"+";width:1.3em;color:var(--red);font-weight:700}[open]>summary:before{content:"−"}
 .notes{margin-top:56px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
 sup{line-height:0;font-size:.75em}sup a{padding:6px 3px;text-decoration:none}.back{text-decoration:none;padding:4px 6px}.back:after{content:"↩\fe0e"}
@@ -189,6 +197,7 @@ main{outline:0}
 
 /* paper: only what someone reads */
 @media print{
+.formula{overflow:visible}
 :root,:root[data-theme]{color-scheme:light}
 @page{margin:18mm}
 body{font-size:11pt}

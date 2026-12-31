@@ -29,11 +29,12 @@ blood test
 | [`config.blood`](../config.blood) | Reads `kozuki.toml` |
 | [`serve.blood`](../serve.blood) | Shows the site while someone writes |
 | [`summary.blood`](../summary.blood) | Reads `SUMMARY.md` |
-| [`prepare.blood`](../prepare.blood) | Footnotes, boxes and tabs |
+| [`prepare.blood`](../prepare.blood) | Formulas, footnotes and boxes |
 | [`files.blood`](../files.blood) | Code that a page takes from a file |
 | [`page.blood`](../page.blood) | Turns a page into HTML |
 | [`code.blood`](../code.blood) | Colours code |
 | [`diagram.blood`](../diagram.blood) | Draws diagrams |
+| [`formula.blood`](../formula.blood) | Draws formulas |
 | [`glyph.blood`](../glyph.blood) | Carves the signs |
 | [`shades.blood`](../shades.blood) | Makes all colours from the few of a theme |
 | [`own.blood`](../own.blood) | Compiles the theme of a project |

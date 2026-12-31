@@ -1,14 +1,20 @@
 /// What the docs use beyond plain Markdown, turned into Markdown and HTML before a page is read:
-/// footnotes, and boxes, tabs, steps and cards between lines of `:::`.
+/// formulas, footnotes, and boxes, tabs, steps and cards between lines of `:::`.
 namespace kozuki
 
 /// The source of a page, ready for the Markdown parser.
 pub struct Prepared {
     pub text: str
-    /// The footnotes, in the order in which the page defines them.
-    pub notes: Vec<Note>
+    pub marks: Marks
     /// What a person has to fix.
     pub wrong: Vec<str>
+}
+
+/// What a page has marks for until it is HTML.
+pub struct Marks {
+    /// The footnotes, in the order in which the page defines them.
+    pub notes: Vec<Note>
+    pub formulas: Vec<kozuki.formula.Formula>
 }
 
 /// Where a line stands: in a block of code or not, and in which lists and quotes.
@@ -230,10 +236,150 @@ priv fn refer(line: str, notes: Vec<Note>) -> str {
 }
 
 /// `text` as it was written, for code and other places that show no footnotes.
-pub fn unmark(text: str, notes: Vec<Note>) -> str {
-    if !text.contains("<sup k") { return text.clone() }
+pub fn unmark(text: str, marks: Marks) -> str {
+    if !text.contains("<sup k") && !text.contains("<sub k") { return text.clone() }
     let out = text.clone()
-    for i in 0..notes.len() { out = out.replace(mark_of(i), "[^${notes[i].name}]") }
+    for i in 0..marks.notes.len() { out = out.replace(mark_of(i), "[^${marks.notes[i].name}]") }
+    for i in 0..marks.formulas.len() { out = out.replace("<sub k$i>", marks.formulas[i].written) }
+    out
+}
+
+/// `html` with each formula in place of its mark. `wrong` gets those that can't be read.
+pub fn draw_formulas(html: str, formulas: Vec<kozuki.formula.Formula>, mut wrong: Vec<str>) -> str {
+    if !html.contains("<sub k") { return html.clone() }
+    let out = html.clone()
+    for i in 0..formulas.len() {
+        let mark = "<sub k$i>"
+        if !out.contains(mark) { continue }
+        match kozuki.formula.html(formulas[i]) {
+            .Ok(h) => out = out.replace(mark, h),
+            .Err(why) => wrong.push("the formula ${formulas[i].written} can't be read: $why"),
+        }
+    }
+    out
+}
+
+/// Puts a mark in place of each formula in `text`, the lines of a paragraph. As on GitHub, `$x$` is one only with
+/// nothing but the formula between the signs, and with no letter or digit around them. So prices and names such as
+/// `$HOME` stay as they are.
+priv fn mark_formulas(text: str, mut formulas: Vec<kozuki.formula.Formula>) -> str {
+    if !text.contains("$") { return text.clone() }
+    let out = ""
+    let from: u64 = 0
+    let i: u64 = 0
+    while i < text.len() {
+        let b = text.byte(i)
+        let line = text.find_from("\n", i) ?? text.len()
+        // Where the formula starts and ends, with its signs, and how many bytes each sign has.
+        let (start, end, sign): (u64, u64, u64) = (i, i, 1)
+        if b == '\\' { i += 2; continue }
+        if b == '<' {
+            // A tag or a comment.
+            let next: u8 = if i + 1 < text.len() { text.byte(i + 1) } else { 0 }
+            let close = if text[i..text.len()].starts_with("<!--") { "-->" } else { ">" }
+            i = if next == '/' || next == '!' || std.text.is_ascii_alpha(next) { text.find_from(close, i) ?? i } else { i } + 1
+            continue
+        }
+        if b == '`' {
+            let n: u64 = 0
+            while i + n < text.len() && text.byte(i + n) == '`' { n += 1 }
+            let close = ticks(text, i + n, n)
+            if close == text.len() { i += n; continue }
+            if n == 1 && i > from && text.byte(i - 1) == '$' && close + 1 < text.len() && text.byte(close + 1) == '$' { start = i - 1; end = close + 2; sign = 2 }
+            else { i = close + n; continue }
+        } else if b == '$' && i + 1 < line && text.byte(i + 1) == '$' {
+            let close = text.find_from("$$$$", i + 2) ?? text.len()
+            if close >= line || text[i + 2..close].trim().is_empty() { i += 2; continue }
+            end = close + 2
+            sign = 2
+        } else if b == '$' && i + 1 < line && !std.text.is_ascii_space(text.byte(i + 1)) && text.byte(i + 1) != '`'
+            && (i == 0 || !(std.text.is_ascii_alnum(text.byte(i - 1)) || text.byte(i - 1) == '/')) {
+            let j = i + 1
+            while j < line && end == i {
+                let c = text.byte(j)
+                if c == '`' { break }
+                if c == '$' && !std.text.is_ascii_space(text.byte(j - 1)) && (j + 1 == text.len() || !(std.text.is_ascii_alnum(text.byte(j + 1)) || text.byte(j + 1) == '$')) { end = j + 1 }
+                j += if c == '\\' { 2 } else { 1 }
+            }
+        }
+        if end == i { i += 1; continue }
+        let display = b == '$' && sign == 2
+        out.push(text[from..start])
+        out.push("<sub k${formulas.len()}>")
+        formulas.push(kozuki.formula.Formula { tex: text[start + sign..end - sign].clone(), display, written: text[start..end].clone() })
+        from = end
+        i = end
+    }
+    out.push(text[from..text.len()])
+    out
+}
+
+/// Where the next run of exactly `n` backticks after `from` starts, or the end of `text`.
+priv fn ticks(text: str, from: u64, n: u64) -> u64 {
+    let i = from
+    while i < text.len() {
+        let k: u64 = 0
+        while i + k < text.len() && text.byte(i + k) == '`' { k += 1 }
+        if k == n { return i }
+        i += if k == 0 { 1 } else { k }
+    }
+    text.len()
+}
+
+/// Takes the formulas out of `lines`. One on lines of its own becomes a block of the language `math`.
+priv fn take_formulas(lines: Vec<str>, mut formulas: Vec<kozuki.formula.Formula>, mut wrong: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let place = start()
+    // The paragraph that is being read.
+    let part: Vec<str> = []
+    let i: u64 = 0
+    while i <= lines.len() {
+        let line = if i < lines.len() { lines[i].clone() } else { "" }
+        let t = line.trim().clone()
+        let code = i < lines.len() && in_code(mut place, line)
+        let block = !code && t.starts_with("$$$$")
+        if (code || t.is_empty() || block) && !part.is_empty() {
+            for l in mark_formulas(std.text.join(part, "\n"), mut formulas).split("\n") { out.push(l.clone()) }
+            part.clear()
+        }
+        if i == lines.len() { break }
+        i += 1
+        if code || t.is_empty() { out.push(line); continue }
+        if t.starts_with(">") && t.replace(">", "").trim() == "$$$$" { wrong.push("a formula between lines of $$$$ can't stand in a quote") }
+        if !block { part.push(line); continue }
+        let first = t[2..t.len()].clone()
+        let tex: Vec<str> = []
+        let to = i
+        let close = first.find("$$$$") ?? first.len()
+        if close < first.len() {
+            // Text after it makes it a part of a paragraph.
+            if close + 2 != first.len() || first[0..close].trim().is_empty() { part.push(line); continue }
+            tex.push(first[0..close].clone())
+        } else {
+            let ended = false
+            if !first.is_empty() { tex.push(first) }
+            while to < lines.len() && !ended {
+                let l = lines[to].trim().clone()
+                if l.is_empty() && t != "$$$$" { break }
+                to += 1
+                ended = l.ends_with("$$$$")
+                if l != "$$$$" { tex.push(if ended { l[0..l.len() - 2].clone() } else { l }) }
+            }
+            if !ended {
+                if t == "$$$$" { wrong.push("a formula that starts with $$$$ never ends") }
+                part.push(line)
+                continue
+            }
+        }
+        i = to
+        let pad = line[0..line.find("$$$$") ?? 0].clone()
+        out.push("")
+        out.push("$pad~~~math")
+        for l in tex { out.push("$pad$l") }
+        out.push("$pad~~~")
+        out.push("")
+        place.text = false
+    }
     out
 }
 
@@ -297,7 +443,8 @@ pub fn prepare(source: str) -> Prepared {
         wrong.push("settings between lines of --- aren't read. Put them in kozuki.toml")
     }
     let notes: Vec<Note> = []
-    let lines = take_notes(given, mut notes)
+    let formulas: Vec<kozuki.formula.Formula> = []
+    let lines = take_notes(take_formulas(given, mut formulas, mut wrong), mut notes)
     let out = ""
     // The end of each open box, and its column.
     let open: Vec<(str, u64)> = []
@@ -328,7 +475,7 @@ pub fn prepare(source: str) -> Prepared {
             open.push(("</div>", column))
         } else if kind == "details" {
             let name = if title.is_empty() { "Details" } else { title }
-            out.push("\n$pad<details><summary>${kozuki.text.escape(name)}</summary>\n\n")
+            out.push("\n$pad<details><summary>${kozuki.text.escape(unmark(name, Marks { notes: [], formulas: formulas.clone() }))}</summary>\n\n")
             open.push(("</details>", column))
         } else if box_of(kind) is .Some((class, name)) {
             let shown = if title.is_empty() { name } else { refer(title, notes) }
@@ -351,7 +498,7 @@ pub fn prepare(source: str) -> Prepared {
         }
         if first { out.push("\n") }
     }
-    Prepared { text: out, notes, wrong }
+    Prepared { text: out, marks: Marks { notes, formulas }, wrong }
 }
 
 test "code blocks stay as they are" {
@@ -399,4 +546,28 @@ test "a box can stand in a list" {
     let p = prepare("- a\n\n  ::: tip\n  b\n  :::\n- c\n")
     assert p.wrong.is_empty()
     assert p.text.contains("\n  <blockquote class=\"tip\">\n\n  **Tip**\n\n  b\n\n  </blockquote>\n")
+}
+
+/// The formulas of a line, as the page writes them.
+priv fn formulas_of(line: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for f in prepare(line).marks.formulas { out.push(f.written.clone()) }
+    out
+}
+
+test "formulas are told apart from prices and variables" {
+    assert formulas_of("If $$x$$, then $$y_1$$.") == ["$$x$$", "$$y_1$$"]
+    assert formulas_of("($$x$$) and $$`a$$b`$$ and $$$$z$$$$") == ["$$x$$", "$$`a$$b`$$", "$$$$z$$$$"]
+    for plain in ["$$5 and $$10", "$$HOME/$$USER", "a $$ b $$ c", "`$$` and `$$`", "``$$x$$``", "\\$$x$$", "US$$ and A$$", "<a title=\"$$x$$\">", "$$a `b$$`", "x$$y$$", "`a\n$$x$$`", "    $$x$$"] {
+        assert formulas_of(plain).is_empty()
+    }
+}
+
+test "a formula on lines of its own is a block" {
+    assert prepare("a\n$$$$\nx\n$$$$\nb\n").text == "a\n\n~~~math\nx\n~~~\n\nb\n"
+    assert prepare("- a\n\n  $$$$ x $$$$\n").text.contains("\n  ~~~math\n   x \n  ~~~\n")
+    assert prepare("$$$$\\begin{x}\ny\n\\end{x}$$$$\n").text.contains("~~~math\n\\begin{x}\ny\n\\end{x}\n~~~")
+    assert prepare("$$$$\nx\n").wrong[0].contains("never ends")
+    assert prepare("$$$$ is the number of the process\n").wrong.is_empty()
+    assert prepare("```\n$$$$\n```\n").wrong.is_empty()
 }
