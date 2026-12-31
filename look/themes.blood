@@ -1,0 +1,79 @@
+/// The themes that come with Kozuki. Each one is also an example for a theme of your own.
+namespace look
+
+/// Red and ice.
+pub fn blood() -> Theme {
+    theme("#cf0a26", "#c9f5ff")
+        .lit_by(Light { rock: "#ff0000", sign: "#8cedff", halo: "#339ebf" })
+        .painted(Paint {
+            sky_top: "#2b1233", sky: "#b8333c", horizon: "#ffb066", sun: "#fff3d6"
+            far: "#b8505a", near: "#3a1226"
+            grass_dark: "#14201f", grass_light: "#66753a", bloom: "#ff2f2a", leaf_dark: "#6d0a18", leaf_light: "#ff4a2a"
+        })
+}
+
+/// Green and pale gold.
+pub fn forest() -> Theme {
+    theme("#00783a", "#ffeeb0")
+        .lit_by(Light { rock: "#0d9e45", sign: "#ffe080", halo: "#b28c33" })
+        .painted(Paint {
+            sky_top: "#0d3a3a", sky: "#3f8a6a", horizon: "#f6dd96", sun: "#fff7d6"
+            far: "#6fa886", near: "#123c2c"
+            grass_dark: "#0c2e1a", grass_light: "#7fae3e", bloom: "#fbe9a6", leaf_dark: "#1d5a2a", leaf_light: "#d9b832"
+        })
+}
+
+/// Burnt orange and ice.
+pub fn ember() -> Theme {
+    theme("#a64f00", "#c9f5ff")
+        .lit_by(Light { rock: "#ed5c08", sign: "#8cedff", halo: "#339ebf" })
+        .painted(Paint {
+            sky_top: "#3a1c3c", sky: "#c4552f", horizon: "#ffc56b", sun: "#fff3cf"
+            far: "#b8674a", near: "#43200f"
+            grass_dark: "#331606", grass_light: "#d98a2b", bloom: "#ffe0a0", leaf_dark: "#8a3208", leaf_light: "#ff9a2a"
+        })
+}
+
+/// Teal and pale gold.
+pub fn lagoon() -> Theme {
+    theme("#00737c", "#ffeeb0")
+        .lit_by(Light { rock: "#0585a8", sign: "#ffe080", halo: "#b28c33" })
+        .painted(Paint {
+            sky_top: "#06304a", sky: "#1f8a9c", horizon: "#ffd9b0", sun: "#fff6e2"
+            far: "#4d9aa6", near: "#0a3440"
+            grass_dark: "#05262c", grass_light: "#3fa39a", bloom: "#ffe6c0", leaf_dark: "#0f5a5e", leaf_light: "#ffab8a"
+        })
+}
+
+/// Blue and ice.
+pub fn cobalt() -> Theme {
+    theme("#245ce4", "#c9f5ff")
+        .lit_by(Light { rock: "#214cff", sign: "#8cedff", halo: "#339ebf" })
+        .painted(Paint {
+            sky_top: "#050829", sky: "#1c2b86", horizon: "#8c9cf0", sun: "#f3f6ff"
+            far: "#35459e", near: "#0a0f3c"
+            grass_dark: "#060926", grass_light: "#2f4dc0", bloom: "#9fe0ff", leaf_dark: "#141f6c", leaf_light: "#7cc4ff"
+        }).starry()
+}
+
+/// Dark stone and gold.
+pub fn obsidian() -> Theme {
+    theme("#626778", "#ffe3a0")
+        .lit_by(Light { rock: "#454a5c", sign: "#ffcc61", halo: "#bf7a1f" })
+        .painted(Paint {
+            sky_top: "#0a0f1e", sky: "#26324e", horizon: "#93a0b8", sun: "#fdf6e0"
+            far: "#4a5876", near: "#10151f"
+            grass_dark: "#0a0d13", grass_light: "#5d6880", bloom: "#fff1cc", leaf_dark: "#3a2a10", leaf_light: "#f0b64a"
+        }).starry()
+}
+
+/// Violet and ice.
+pub fn orchid() -> Theme {
+    theme("#9738c7", "#c9f5ff")
+        .lit_by(Light { rock: "#9929f2", sign: "#8cedff", halo: "#339ebf" })
+        .painted(Paint {
+            sky_top: "#1c0a3c", sky: "#7a35a8", horizon: "#ffb3c8", sun: "#fff0ee"
+            far: "#8a56b0", near: "#26103e"
+            grass_dark: "#190a2c", grass_light: "#9a58c4", bloom: "#ffd6f0", leaf_dark: "#5a1f7c", leaf_light: "#f08ad8"
+        }).starry()
+}

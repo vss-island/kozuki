@@ -1,0 +1,38 @@
+namespace look
+
+/// A neuron. Signals run from its body to every node, and all of them fire when it snaps back.
+pub fn neuron() -> Symbol {
+    symbol("A neuron floats over a meadow, among fireflies. Signals run from its body to the nodes around it.", NEURON)
+        .stands_in([.Lilies, .Trees, .Fireflies])
+        // A cell with arms that differ.
+        .signs("M37 52a15 15 0 1 0 30 0a15 15 0 1 0 -30 0", [
+            "M49 52a3 3 0 1 0 6 0a3 3 0 1 0 -6 0||M46 52L58 52"
+            "M52 37L52 19M45 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M52 37L52 24M48 20a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M52 37L52 20L38.8 5.9M52 20L65.2 5.9|M52 37L52 7M41.9 8.2L62.1 8.2|M52 37L52 28L42.1 17.4L45.3 4.5|M52 30L52 26"
+            "M65 44.5L80.6 35.5M79.6 32a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M65 44.5L76.2 38M75.7 36a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M65 44.5L79.7 36L85.3 17.5M79.7 36L98.6 40.4|M65 44.5L91 29.5M84.9 21.3L95 38.8|M65 44.5L72.8 40L77 26.1L89.8 22.4|M71.1 41L74.5 39"
+            "M65 59.5L80.6 68.5M79.6 72a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M65 59.5L76.2 66M75.7 68a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M65 59.5L79.7 68L98.6 63.6M79.7 68L85.3 86.5|M65 59.5L91 74.5M95 65.2L84.9 82.7|M65 59.5L72.8 64L86.9 60.7L96.5 70|M71.1 63L74.5 65"
+            "M52 67L52 85M45 92a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M52 67L52 80M48 84a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M52 67L52 84L65.2 98.1M52 84L38.8 98.1|M52 67L52 97M62.1 95.8L41.9 95.8|M52 67L52 76L61.9 86.6L58.7 99.5|M52 74L52 78"
+            "M39 59.5L23.4 68.5M10.4 72a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M39 59.5L27.8 66M20.3 68a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M39 59.5L24.3 68L18.7 86.5M24.3 68L5.4 63.6|M39 59.5L13 74.5M19.1 82.7L9 65.2|M39 59.5L31.2 64L27 77.9L14.2 81.6|M32.9 63L29.5 65"
+            "M39 44.5L23.4 35.5M10.4 32a7 7 0 1 0 14 0a7 7 0 1 0 -14 0|M39 44.5L27.8 38M20.3 36a4 4 0 1 0 8 0a4 4 0 1 0 -8 0|M39 44.5L24.3 36L5.4 40.4M24.3 36L18.7 17.5|M39 44.5L13 29.5M9 38.8L19.1 21.3|M39 44.5L31.2 40L17.1 43.3L7.5 34|M32.9 41L29.5 39"
+        ])
+}
+
+priv const NEURON: str = r##"
+vec3 at(){return vec3(0,.42+sin(T*.6)*.07,0);}
+float reach(){return 6.4+O*9.;}
+vec3 turn(vec3 p){p/=1.18;p.xz*=rot(sin(T*.23)*.75+M.x*.4);p.yz*=rot(M.y*.15);return p;}
+vec3 B[6];
+vec3 node(int i){vec3 v=i==0?vec3(-1.3,.95,-.3):i==1?vec3(1.25,1.15,.25):i==2?vec3(-1.12,-1.08,.4):i==3?vec3(1.32,-.95,-.35):i==4?vec3(-.25,.35,1.6):vec3(.3,-.3,-1.45);float k=float(i);return v*(.88+O*.62)+.07*vec3(sin(T*.7+k*2.),cos(T*.9+k),sin(T*.5+k*4.));}
+void pre(){for(int i=0;i<6;i++)B[i]=node(i);}
+float size(int i){return i>3?.21:.27;}
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float link(vec3 p,vec3 b,float w,out float u){u=clamp(dot(p,b)/dot(b,b),0.,1.);float far=length(p-b*u);if(far>.7)return far-.25;vec3 s=vec3(sin(u*9.+T),cos(u*8.-T*.8),sin(u*7.+2.))*.07*sin(u*3.14159);s-=b*dot(s,b)/dot(b,b);return length(p-b*u-s)-w;}
+float map(vec3 p){p=turn(p);float s=length(p)-.55,n=9.,u;for(int i=0;i<6;i++){vec3 b=B[i];float l=link(p,b,.035,u);l-=.1*exp(-u*5.);s=smin(s,l,.22);n=min(n,length(p-b)-size(i));}
+s=min(s*.85,n);vec3 a=B[0],b=B[1],c=B[2],e=B[3];s=min(s,.85*link(p-a,b-a,.018,u));s=min(s,.85*link(p-b,e-b,.018,u));return 1.18*min(s,.85*link(p-c,e-c,.018,u));}
+float fire(float u,float k){float a=fract(T*.42+k*.37);return exp(-sq((u-a*1.25)*7.));}
+vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p);vec3 k=rock(p,d,n,h1(floor(q*60.)));float snap=smoothstep(.12,0.,O)*(.5+.5*sin(T*5.));
+if(length(q)<.62){float g=facet(q,2.1,vec3(1.));return etch(k,g,t,1.+1.6*snap+.5*sin(T*2.6));}
+float best=9.,bu=0.,bk=0.,u;for(int i=0;i<6;i++){vec3 b=B[i];float r=length(q-b);if(r<size(i)+.012){float hit=fire(1.,float(i));return etch(k+hit*HALO*.48,facet(q-b,1.,vec3(float(i),2.,1.)),t,.7+2.*hit+1.5*snap);}
+float l=link(q,b,.035,u);if(l<best){best=l;bu=u;bk=float(i);}}
+if(best>.12){return G*.77*(.6+.8*snap);}
+float f=fire(bu,bk);return mix(k,G*(.8+1.6*f),clamp(.18+bu*.3+f+snap*.6,0.,1.));}
+"##

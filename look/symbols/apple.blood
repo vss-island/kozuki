@@ -1,0 +1,38 @@
+namespace look
+
+/// The apple that holds a brain. Facts fly in from everywhere and are kept inside.
+pub fn apple() -> Symbol {
+    symbol("A carved apple floats around a glowing core, over a misty lagoon with towers of rock. It opens, sends out small blocks and takes them back in.", APPLE)
+        .stands_in([.Water, .Towers])
+        // An apple, cut open.
+        .signs("M52 30C40 16 10 20 10 54C10 82 32 100 52 94C72 100 94 82 94 54C94 20 64 16 52 30Z", [
+            "M52 30Q52 14 60 6|M52 30V16Q66 18 72 4Q56 2 52 16|M52 30V16Q38 18 32 4Q48 2 52 16"
+            "M40 60a12 12 0 1 0 24 0a12 12 0 1 0 -24 0|M52 46L64 60L52 74L40 60L52 46|M41 50L63 50L63 72L41 72L41 50|M52 46L64 72L40 72L52 46|M47 60a5 5 0 1 0 10 0a5 5 0 1 0 -10 0"
+            "M40 22Q14 58 40 92|M10 58H34|M22 40L34 50M22 78L34 70|M24 34V80"
+            "M64 22Q90 58 64 92|M94 58H70|M82 40L70 50M82 78L70 70|M80 34V80"
+            "M52 30V42|M44 36L52 42L60 36|"
+            "M52 94V80|M44 86L52 80L60 86|"
+        ])
+}
+
+priv const APPLE: str = r##"
+vec3 at(){return vec3(0,.36+sin(T*.6)*.07,0);}
+float reach(){return 5.6+O*9.;}
+vec3 turn(vec3 p){p/=1.2;p.xz*=rot(.3+T*.1+M.x*.35);p.yz*=rot(M.y*.12);return p;}
+const float W=1.0471976;
+vec3 slice(vec3 p,out float id){float a=atan(p.z,p.x);id=floor(a/W+.5);p.xz*=rot(-id*W);return p;}
+float edge(vec3 p){return p.x*.5-abs(p.z)*.8660254;}
+float skinof(vec3 p){float r=length(p.xz);return length(vec2(r-.62-.06*p.y,p.y*.93))-.93;}
+float box(vec3 q,float r){q=abs(q)-r+.02;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.02;}
+float frame(vec3 q){float r=length(q.xz);return min(min(edge(q)-.1,abs(q.y+.08)-.09),r-.5);}
+float shell(vec3 q){float s=skinof(q);return max(max(abs(s+.05)-.05,frame(q)),.012-edge(q));}
+vec3 fact(vec3 q,float id,float k){float o=smoothstep(0.,.55,O);float a=T*.8+id*2.+k*3.;return q-vec3(.92+o*(1.1+.25*sin(id*4.+k)),(k<.5?.42:-.5)+.06*sin(a),.0);}
+float stem(vec3 p){p.y-=O*.5;vec3 a=p-vec3(0,.5,0);float y=clamp(a.y,0.,.85);float s=length(a-vec3(y*y*.3,y,0))-.055-.03*smoothstep(.6,.85,y);vec3 l=p-vec3(.52,1.28,0);l.xy*=rot(.45);l.y-=l.x*l.x*-.35;vec3 r=vec3(.46,.05,.2);float k=length(l/r);return min(s*.85,k*(k-1.)/max(length(l/(r*r)),.001)*.8);}
+float core(vec3 p){return length(p)-.5-.02*sin(T*2.);}
+float map(vec3 p){p=turn(p);float id;vec3 q=slice(p,id),v=q;v.x-=O*.75;float s=shell(v)*.9;for(int i=0;i<2;i++){vec3 f=fact(q,id,float(i));f.xz*=rot(T*.7+id);f.xy*=rot(T*.5);s=min(s,box(f,.105));}s=min(s,max(edge(q),0.)+.03);return 1.2*min(s,min(stem(p),core(p)));}
+vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),P=turn(p);float id;vec3 q=slice(P,id),v=q;v.x-=O*.75;float g=9.,gl=.8,a=shell(v)*.9,b=core(P),c=stem(P);vec3 k=rock(p,d,n,h1(floor(P*60.)));
+if(b<min(a,c)&&b<.02){vec3 e=P;e.xz*=rot(-T*.35);g=facet(e,2.2,vec3(5.));gl=1.+.6*sin(T*2.)+.6*(1.-O);k+=HALO*.48;return etch(k,g,t,gl);}
+if(c<a&&c<.02){vec3 l=P-vec3(.52,1.28+O*.5,0);l.xy*=rot(.45);g=P.x>.28?min(abs(l.z)-.008,abs(fract((l.x-abs(l.z)*.8)*6.)-.5)*.16-.008):9.;return etch(k,g,t,.9);}
+if(a<.02){float e=edge(v),y=v.y+.08;k+=tint(vec3(.10,.05,.06));if(abs(y)<.1){float z=v.z*5.5,m=floor(z+.5);g=one(vec2((z-m)*1.3,y*7.5),vec3(m,id,1.),vec3(3.))*.7;}else g=abs(e-.055)-.012;gl=.7+1.8*sweep(p.y);return etch(k,g,t,gl);}
+float i=q.y>0.?0.:1.;vec3 f=fact(q,id,i);f.xz*=rot(T*.7+id);f.xy*=rot(T*.5);return etch(k,facet(f,1.,vec3(id,i,2.)),t,1.5);}
+"##

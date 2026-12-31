@@ -34,13 +34,15 @@ pub struct Config {
     pub source: str
     /// The folder of `kozuki.toml`, counted from the top of the repository, or empty. It isn't a setting.
     pub folder: str
+    /// What the addresses of the theme's files end with. It isn't a setting either.
+    pub version: str
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
-    /// Which of `SYMBOLS` stands in the landscape of the home page.
-    pub symbol: str
-    /// Which of `THEMES` colours the site.
-    pub theme: str
+    /// How the site looks. With a `theme_file`, the build fills it in.
+    pub look: look.Theme
+    /// The file with the project's own theme, counted from the folder of `kozuki.toml`, or empty.
+    pub theme_file: str
     pub actions: Vec<Action>
     /// The folder of the site on its server, such as `/poneglyph/`, or empty. Only the page for missing addresses needs it.
     pub base: str
@@ -57,7 +59,33 @@ priv fn choice(name: str, value: Option<str>, known: [str; 7]) -> str fails { Pr
         if k == v { return v.clone() }
         names.push("\"$k\"")
     }
-    fail Problem { message: "kozuki.toml: there is no $name \"$v\". Choose one of ${std.text.join(names, ", ")}" }
+    fail Problem { message: "kozuki.toml: there is no $name \"$v\". Choose one of ${std.text.join(names, ", ")}${if name == "theme" { ", or name a file such as \"docs/theme.blood\"" } else { "" }}" }
+}
+
+/// The symbol of `SYMBOLS` with this name. Other names give the first one.
+pub fn symbol_named(name: str) -> look.Symbol {
+    match name {
+        "tree" => look.tree(),
+        "tortoise" => look.tortoise(),
+        "apple" => look.apple(),
+        "neuron" => look.neuron(),
+        "chisel" => look.chisel(),
+        "giants" => look.giants(),
+        _ => look.stone(),
+    }
+}
+
+/// The theme of `THEMES` with this name. Other names give the first one.
+pub fn theme_named(name: str) -> look.Theme {
+    match name {
+        "forest" => look.forest(),
+        "ember" => look.ember(),
+        "lagoon" => look.lagoon(),
+        "cobalt" => look.cobalt(),
+        "obsidian" => look.obsidian(),
+        "orchid" => look.orchid(),
+        _ => look.blood(),
+    }
 }
 
 pub fn Config.parse(text: str) -> Config fails { Problem } {
@@ -84,7 +112,10 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         actions.push(Action { label, page })
     }
     let symbol = choice("symbol", doc.get_str("symbol"), SYMBOLS)?
-    let theme = choice("theme", doc.get_str("theme"), THEMES)?
+    let given = doc.get_str("theme") ?? ""
+    let theme_file = if given.ends_with(".blood") { given } else { "" }
+    if !theme_file.is_empty() && doc.get_str("symbol") is .Some(_) { fail Problem { message: "kozuki.toml: $theme_file decides the symbol, so leave out symbol" } }
+    let theme = if theme_file.is_empty() { choice("theme", doc.get_str("theme"), THEMES)? } else { "" }
     let base = doc.get_str("base") ?? ""
     if !base.is_empty() && !(base.starts_with("/") && base.ends_with("/")) { fail Problem { message: "kozuki.toml: base has to start and end with a slash" } }
     let anchors = doc.get_str("anchors") ?? "mdbook"
@@ -102,10 +133,11 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         repo: doc.get_str("repo") ?? ""
         source: doc.get_str("source") ?? "docs"
         folder: ""
+        version: ""
         out: doc.get_str("out") ?? "site"
         logo: doc.get_str("logo") ?? ""
-        symbol
-        theme
+        look: theme_named(theme).showing(symbol_named(symbol))
+        theme_file
         actions
         base
         vitepress: anchors == "vitepress"
@@ -121,17 +153,28 @@ test "settings that are left out get defaults" {
 }
 
 test "the symbol is the stone unless the settings name another one" {
-    assert Config.parse("title = 'Ohara'")?.symbol == "stone"
-    assert Config.parse("title = 'Ohara'\nsymbol = 'tree'")?.symbol == "tree"
+    assert Config.parse("title = 'Ohara'")?.look.symbol.says == look.stone().says
+    assert Config.parse("title = 'Ohara'\nsymbol = 'tree'")?.look.symbol.says == look.tree().says
     let e = try Config.parse("title = 'Ohara'\nsymbol = 'bush'")
     assert e is .Err(p) && p.message.contains("bush") && p.message.contains("\"tree\"")
 }
 
 test "the theme is blood unless the settings name another one" {
-    assert Config.parse("title = 'Ohara'")?.theme == "blood"
-    assert Config.parse("title = 'Ohara'\ntheme = 'forest'")?.theme == "forest"
+    assert Config.parse("title = 'Ohara'")?.look.accent == look.blood().accent
+    assert Config.parse("title = 'Ohara'\ntheme = 'forest'")?.look.accent == look.forest().accent
     let e = try Config.parse("title = 'Ohara'\ntheme = 'pink'")
-    assert e is .Err(p) && p.message.contains("no theme \"pink\"") && p.message.contains("\"orchid\"")
+    assert e is .Err(p) && p.message.contains("no theme \"pink\"") && p.message.contains("\"orchid\"") && p.message.contains("theme.blood")
+}
+
+test "every symbol and every theme has its own name" {
+    for i in 1..SYMBOLS.len { assert symbol_named(SYMBOLS[i]).says != look.stone().says }
+    for i in 1..THEMES.len { assert theme_named(THEMES[i]).accent != look.blood().accent }
+}
+
+test "a theme can be a file, which also decides the symbol" {
+    assert Config.parse("title = 'Ohara'\ntheme = 'docs/theme.blood'")?.theme_file == "docs/theme.blood"
+    let e = try Config.parse("title = 'Ohara'\ntheme = 'docs/theme.blood'\nsymbol = 'tree'")
+    assert e is .Err(p) && p.message.contains("leave out symbol")
 }
 
 test "a misspelled setting is an error" {

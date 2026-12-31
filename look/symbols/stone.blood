@@ -1,0 +1,28 @@
+namespace look
+
+/// A carved cube that comes apart into shards and locks back together.
+pub fn stone() -> Symbol {
+    symbol("A carved stone cube floats over a windy field of lilies. It splits into shards, then locks back into one block.", STONE)
+        .stands_in([.Lilies, .Trees])
+        // A cube seen from a corner, with a carving on each face.
+        .signs("M52 4L94 28L94 76L52 100L10 76L10 28L52 4|M10 28L52 52L94 28M52 52L52 100", [
+            "M32.7 28L52 17L71.3 28L52 39L32.7 28|M41.1 21.8L62.9 34.2M41.1 34.2L62.9 21.8|M52 39L32.7 28L52 17|M52 39L32.7 28L52 17L71.3 28|M32.7 28L52 17M52 39L71.3 28|M32.7 28L71.3 28|M42.3 33.5L61.7 22.5M52 28L61.7 33.5|M52 17L32.7 28L52 39L71.3 28"
+            "M21.3 47.4L40.7 58.5L40.7 80.6L21.3 69.5L21.3 47.4|M31 51.5L31 76.5M20.1 57.8L41.9 70.2|M21.3 69.5L21.3 47.4L40.7 58.5|M21.3 69.5L21.3 47.4L40.7 58.5L40.7 80.6|M21.3 47.4L40.7 58.5M21.3 69.5L40.7 80.6|M21.3 47.4L40.7 80.6|M21.3 58.5L40.7 69.5M31 64L31 75|M40.7 58.5L21.3 47.4L21.3 69.5L40.7 80.6"
+            "M63.3 58.5L82.7 47.4L82.7 69.5L63.3 80.6L63.3 58.5|M73 51.5L73 76.5M62.1 70.2L83.9 57.8|M63.3 80.6L63.3 58.5L82.7 47.4|M63.3 80.6L63.3 58.5L82.7 47.4L82.7 69.5|M63.3 58.5L82.7 47.4M63.3 80.6L82.7 69.5|M63.3 58.5L82.7 69.5|M63.3 69.5L82.7 58.5M73 64L73 75|M82.7 47.4L63.3 58.5L63.3 80.6L82.7 69.5"
+        ]).sharp()
+}
+
+priv const STONE: str = r##"
+const float H=.46;
+vec3 at(){return vec3(0,.42+sin(T*.6)*.07,0);}
+float reach(){return 6.6+O*7.;}
+float S(){return H*2.+.035+O*.5;}
+vec3 turn(vec3 p){p.xz*=rot(.62+T*.09+M.x*.35);p.yz*=rot(.0+M.y*.12);return p;}
+float lay(float y){return clamp(floor(y/S()+.5),-1.,1.);}
+vec3 loc(vec3 p,out vec3 id){float L=lay(p.y);p.xz*=rot(L*O*.75);id=clamp(floor(p/S()+.5),-1.,1.);return p-id*S();}
+float map(vec3 p){vec3 id,q;q=loc(turn(p),id);q=abs(q)-H+.03;float s=length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.03;float y=turn(p).y,e=S()*.5-abs(y-id.y*S());return O>.001&&abs(y)<S()*1.5?min(s,max(e,0.)+.02+O*.14):s;}
+vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),id,q=turn(p);vec3 l=loc(q,id);vec3 a=abs(l);vec2 u;vec3 s=id;
+if(a.x>a.y&&a.x>a.z){u=l.zy;s+=vec3(sign(l.x)*3.,0,0);}else if(a.y>a.z){u=l.xz;s+=vec3(0,sign(l.y)*3.,0);}else{u=l.xy;s+=vec3(0,0,sign(l.z)*3.);}
+u/=H*1.12;float g=carve(u*.5*1.18,s);
+return etch(rock(p,d,n,h1(floor(l*70.)+id*9.)),g,t,.75+1.7*sweep(p.y)+.5*(1.-O)*step(.5,h1(s+id)));}
+"##

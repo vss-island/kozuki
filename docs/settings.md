@@ -12,7 +12,7 @@ misspelled one can't go unnoticed.
 | `out` | `"site"` | Where the site goes. It can't be inside `source` |
 | `logo` | none | An SVG inside the source folder |
 | `symbol` | `"stone"` | What the picture of the home page shows. See [symbols and themes](#symbols-and-themes) |
-| `theme` | `"blood"` | The colours of the whole site |
+| `theme` | `"blood"` | The colours of the whole site, or a file with [a theme of your own](write/theme.md) |
 | `base` | none | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
 | `anchors` | `"mdbook"` | How headings get their addresses. `"vitepress"` makes them the way VitePress does |
 
@@ -32,7 +32,8 @@ The home page shows a moving symbol in a landscape of its own. For readers who p
 
 The symbol also decides what the signs of the pages look like: with `"tree"`, every page has a small tree of its own.
 
-A theme colours every page, in light and dark. Any theme goes with any symbol:
+A theme colours every page, in light and dark. Any theme goes with any symbol. For other colours, or a symbol that nobody
+else has, [write a theme of your own](write/theme.md).
 
 | `theme` | Colours |
 | --- | --- |

@@ -45,7 +45,7 @@ source = "docs"                                          # the folder with SUMMA
 out = "site"                                             # this is the default
 logo = "images/symbol.svg"                               # an SVG inside the source folder
 symbol = "stone"                                         # what the picture of the home page shows; this is the default
-theme = "blood"                                          # the colours; this is the default
+theme = "blood"                                          # the colours, or a file of your own; this is the default
 base = "/poneglyph/"                                     # where the site is on its server, for a 404 page
 anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
@@ -74,7 +74,8 @@ As in mdBook, a `README.md` is the index of its folder:
 The home page starts with a picture, the title and the first paragraph of `index.md`. What else comes before its first
 section stands right below the picture, and every section gets a band of its own.
 
-The picture is an animation. There are [seven symbols and seven colour themes](docs/settings.md#symbols-and-themes) to choose from.
+The picture is an animation. There are [seven symbols and seven colour themes](docs/settings.md#symbols-and-themes) to choose from,
+or a project brings [a theme of its own](docs/write/theme.md): a small Blood file with its colours, symbol and landscape.
 
 Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 
@@ -110,7 +111,7 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
 
 ## Change the theme
 
-The theme is in `theme/`, and the program carries a copy of it. After a change, run:
+The pages are in `theme/`, the built-in colours and symbols in `look/`, and the program carries a copy of both. After a change, run:
 
 ```sh
 blood run kozuki.embed.main
@@ -119,5 +120,4 @@ blood test
 
 ## Not here yet
 
-- Colours of your own, beyond the themes
 - Fonts that are part of the site: they come from Google Fonts

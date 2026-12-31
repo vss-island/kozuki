@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: [docs/**, kozuki.toml, "*.blood", .github/workflows/docs.yml]
+    paths: [docs/**, kozuki.toml, "**.blood", .github/workflows/docs.yml]
   workflow_dispatch:
 permissions:
   contents: read

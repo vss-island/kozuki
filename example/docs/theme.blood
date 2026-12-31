@@ -1,0 +1,88 @@
+/// A theme of its own for the example: a compass over the sea at night, with a lighthouse on the horizon.
+namespace theme
+
+pub fn theme() -> look.Theme {
+    look.theme("#0b6e8a", "#ffe3a0")
+        .painted(look.Paint {
+            sky_top: "#040b1e", sky: "#123a5c", horizon: "#e58f6a", sun: "#ffe9c4"
+            far: "#3f5f7c", near: "#071a2c"
+            grass_dark: "#04121c", grass_light: "#2f7f86", bloom: "#ffd9a0", leaf_dark: "#0c3a44", leaf_light: "#f0a860"
+        })
+        .starry()
+        .scenery(LIGHTHOUSE)
+        .showing(compass())
+}
+
+/// The rings of the compass turn, and its needle finds its way.
+fn compass() -> look.Symbol {
+    look.symbol("A compass of three carved rings floats over the sea at night. The rings turn, and the needle swings between them.", COMPASS)
+        .stands_in([.Water, .Fireflies])
+        .signs("M6 52a46 46 0 1 0 92 0a46 46 0 1 0 -92 0", [
+            "M52 20L62 52L52 84L42 52Z|M30 30L59 45L74 74L45 59Z|M74 30L59 59L30 74L45 45Z|M20 52L52 42L84 52L52 62Z"
+            "M52 6V14M52 90V98|M6 52H14M90 52H98|M52 6V14M52 90V98M6 52H14M90 52H98"
+            "M47 52a5 5 0 1 0 10 0a5 5 0 1 0 -10 0||M52 42V62M42 52H62"
+            "M19.5 19.5L26 26M84.5 84.5L78 78|M84.5 19.5L78 26M19.5 84.5L26 78|"
+        ])
+}
+
+const COMPASS: str = r#"
+vec3 at() { return vec3(0, .45 + sin(T * .6) * .07, 0); }
+float reach() { return 4.2; }
+
+/* The place p, seen from ring i. Every ring turns inside the one around it. */
+vec3 ring(vec3 p, int i) {
+  p.yz *= rot(1.15 + M.y * .2);
+  p.xy *= rot(.35 + sin(T * .3) * .2 + M.x * .3);
+  if (i > 0) p.xy *= rot(.45 * sin(T * .5) + O * 2.);
+  if (i > 1) p.yz *= rot(.5 * sin(T * .4 + 1.) - O * 3.);
+  return p;
+}
+float band(vec3 p, float r) {
+  vec2 q = abs(vec2(length(p.xz) - r, p.y)) - vec2(.13, .05);
+  return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - .012;
+}
+vec3 swing(vec3 p) { p = ring(p, 2); p.xz *= rot(.6 + sin(T * .9) * .5 + O * 6.); return p; }
+float needle(vec3 p) {
+  p = abs(p);
+  return (p.x * .95 + p.z * .22 + p.y * .9 - .2) * .74;
+}
+float map(vec3 p) {
+  float s = needle(swing(p));
+  for (int i = 0; i < 3; i++) s = min(s, band(ring(p, i), 1.72 - .31 * float(i)));
+  return s;
+}
+vec3 skin(vec3 p, vec3 d, float t) {
+  vec3 n = nor(p), k = rock(p, d, n, h1(floor(p * 60.)));
+  vec3 q = swing(p);
+  /* One half of the needle shines. */
+  if (needle(q) < .03) return etch(k, q.z > 0. ? -1. : 9., t, .75 + .4 * abs(n.y) + .2 * sin(T * 2.));
+  for (int i = 0; i < 3; i++) {
+    float r = 1.72 - .31 * float(i);
+    q = ring(p, i);
+    if (band(q, r) < .01) {
+      /* Signs all around the ring, and a light that runs over them. */
+      float m = 16. - 3. * float(i), a = atan(q.z, q.x) * m / 3.14159, z = floor(a + .5);
+      float g = one(vec2((a - z) * 1.25, (length(q.xz) - r) * 4.4), vec3(z, float(i), 1.), vec3(2.)) * .8;
+      return etch(k, g, t, .7 + 1.4 * exp(-sq(sin(a * 1.57 / m - T * .5) * 3.)));
+    }
+  }
+  return k;
+}
+"#
+
+const LIGHTHOUSE: str = r#"
+vec3 scenery(vec2 p, vec3 c, float px) {
+  vec2 q = p - vec2(-.37, 0.);
+  /* The beam, which gets wider and weaker. */
+  vec2 b = q - vec2(0., .205);
+  float far = abs(b.x), beam = smoothstep(.05 * far + .006, 0., abs(b.y - .12 * b.x)) * exp(-far * 2.6);
+  c += SUNC * beam * .75;
+  float island = q.y - .05 * sqrt(max(1. - sq(q.x / .2), 0.)) - .012 * no(p * 60.);
+  float tower = max(abs(q.x) - .017 + .035 * q.y, abs(q.y - .11) - .085);
+  float cap = max(abs(q.x) - .015, abs(q.y - .212) - .012);
+  c = mix(c, mix(NEAR, SUNC, .55 * step(fract(q.y * 18.), .5) + .12), smoothstep(px, -px, tower));
+  c = mix(c, SUNC, smoothstep(px, -px, cap));
+  c = mix(c, NEAR, smoothstep(px, -px, island));
+  return c + SUNC * .5 * exp(-length(b) * 34.);
+}
+"#

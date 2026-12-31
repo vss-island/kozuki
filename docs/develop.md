@@ -12,8 +12,9 @@ blood build -o kozuki && ./kozuki build example
 
 ## The theme
 
-The theme is in [`theme/`](../theme/page.html), and the program carries a copy of it in
-[`theme.blood`](../theme.blood). After a change, run this to renew the copy:
+The pages, their styles and the script of the picture are in [`theme/`](../theme/page.html). The built-in colours and
+symbols are in [`look/`](../look/look.blood), written like [a theme of your own](write/theme.md). The program carries a
+copy of both folders in [`theme.blood`](../theme.blood). After a change, run this to renew the copy:
 
 ```sh
 blood run kozuki.embed.main
@@ -33,4 +34,6 @@ blood test
 | [`code.blood`](../code.blood) | Colours code |
 | [`diagram.blood`](../diagram.blood) | Draws diagrams |
 | [`glyph.blood`](../glyph.blood) | Carves the signs |
+| [`shades.blood`](../shades.blood) | Makes all colours from the few of a theme |
+| [`own.blood`](../own.blood) | Compiles the theme of a project |
 | [`site.blood`](../site.blood) | Puts the site together and writes it |

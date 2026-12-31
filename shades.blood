@@ -1,0 +1,182 @@
+/// The colours of a site, made from the few that its theme names.
+namespace kozuki.shades
+
+/// The shades of the pages for a red site. Two colours are for light and dark pages.
+priv const RED: [(str, str, str); 22] = [
+    ("bg", "#ffffff", "#150206"), ("ink", "#22040a", "#ffe8e4"), ("soft", "#74434b", "#d09a9d"), ("line", "#f0d3d5", "#43101a")
+    ("panel", "#fff1f1", "#220409"), ("link", "#c4001f", "#ff8d86"), ("red", "#cf0a26", ""), ("deep", "#2a030b", "")
+    ("hot", "#ff5a4a", ""), ("dusk", "#4a0412", ""), ("code", "#240309", ""), ("pale", "#ffe3df", ""), ("dim", "#e3a9a9", "")
+    ("bar", "#8b2a37", ""), ("num", "#ffc9a8", ""), ("com", "#c08487", ""), ("pit", "#130105", ""), ("on", "#1b0409", "")
+    ("key", "#ff8d86", ""), ("edge", "#43101a", ""), ("rose", "#ffe8e4", ""), ("night", "#22040a", "")
+]
+
+/// The accent of the red site.
+priv const ACCENT: str = "#cf0a26"
+
+/// A colour as lightness and two axes, so that a change of hue leaves the lightness alone. This is OKLab.
+@derive(Copy)
+priv struct Lab {
+    priv l: f64
+    priv a: f64
+    priv b: f64
+}
+
+/// Red, green and blue as amounts of light, from 0 to 1.
+@derive(Copy)
+priv struct Rgb {
+    priv r: f64
+    priv g: f64
+    priv b: f64
+}
+
+/// The three parts of `#rrggbb`, from 0 to 1, or nothing when `hex` isn't one.
+pub fn parts(hex: str) -> Option<[f64; 3]> {
+    if hex.len() != 7 || !hex.starts_with("#") { return .None }
+    let out: [f64; 3] = [0.0, 0.0, 0.0]
+    for i in 0..3u64 {
+        let .Some(high) = std.enc.hex_nibble(hex.byte(i * 2 + 1)) else { return .None }
+        let .Some(low) = std.enc.hex_nibble(hex.byte(i * 2 + 2)) else { return .None }
+        out[i] = (high.to_f64() * 16.0 + low.to_f64()) / 255.0
+    }
+    .Some(out)
+}
+
+priv fn linear(c: f64) -> f64 { if c <= 0.04045 { c / 12.92 } else { std.f64.pow((c + 0.055) / 1.055, 2.4) } }
+
+priv fn coded(c: f64) -> f64 {
+    let x = std.f64.clamp(c, 0.0, 1.0)
+    if x <= 0.0031308 { x * 12.92 } else { 1.055 * std.f64.pow(x, 1.0 / 2.4) - 0.055 }
+}
+
+/// Three parts from 0 to 1 as `#rrggbb`.
+priv fn hex(p: [f64; 3]) -> str {
+    let out: Vec<u8> = []
+    for x in p { out.push(std.f64.round(std.f64.clamp(x, 0.0, 1.0) * 255.0).to_u8()) }
+    "#${std.enc.hex_str(out)}"
+}
+
+/// How bright a colour is to the eye.
+priv fn light(c: Rgb) -> f64 { 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
+
+/// Whether dark text on the colour `glow` is easy to read: a contrast of 4.5 to 1 or more.
+pub fn glows(glow: str) -> bool { (light(rgb(glow)) + 0.05) / (light(rgb("#1b0409")) + 0.05) >= 4.5 }
+
+priv fn rgb(text: str) -> Rgb {
+    let p = parts(text) ?? [0.0, 0.0, 0.0]
+    Rgb { r: linear(p[0]), g: linear(p[1]), b: linear(p[2]) }
+}
+
+priv fn lab(c: Rgb) -> Lab {
+    let l = std.f64.cbrt(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b)
+    let m = std.f64.cbrt(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b)
+    let s = std.f64.cbrt(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b)
+    Lab {
+        l: 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s
+        a: 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s
+        b: 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+    }
+}
+
+priv fn unlab(c: Lab) -> Rgb {
+    let x = c.l + 0.3963377774 * c.a + 0.2158037573 * c.b
+    let y = c.l - 0.1055613458 * c.a - 0.0638541728 * c.b
+    let z = c.l - 0.0894841775 * c.a - 1.2914855480 * c.b
+    let (l, m, s) = (x * x * x, y * y * y, z * z * z)
+    Rgb {
+        r: 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
+        g: -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
+        b: -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+    }
+}
+
+priv fn shows(c: Rgb) -> bool { std.f64.min(c.r, std.f64.min(c.g, c.b)) >= -0.0001 && std.f64.max(c.r, std.f64.max(c.g, c.b)) <= 1.0001 }
+
+/// `c` as a screen can show it, which may have to be less colourful.
+priv fn fitted(c: Lab) -> Rgb {
+    if shows(unlab(c)) { return unlab(c) }
+    let (low, high) = (0.0f64, 1.0f64)
+    for _i in 0..20 {
+        let k = (low + high) / 2.0
+        if shows(unlab(Lab { l: c.l, a: c.a * k, b: c.b * k })) { low = k } else { high = k }
+    }
+    unlab(Lab { l: c.l, a: c.a * low, b: c.b * low })
+}
+
+/// What a shade of the red site becomes on a site with the colour `accent`. It is as bright as before, so text stays as
+/// easy to read whatever the accent is.
+priv fn shade(red: str, accent: str) -> str {
+    if accent == ACCENT { return red.clone() }
+    let (from, to, c) = (lab(rgb(ACCENT)), lab(rgb(accent)), lab(rgb(red)))
+    let (n, m) = (std.f64.hypot(from.a, from.b), std.f64.hypot(to.a, to.b))
+    // A grey accent makes a grey site.
+    let k = std.f64.min(1.0, std.f64.pow(m / 0.085, 1.8)) / std.f64.max(n * m, 0.000001)
+    let (cos, sin) = ((from.a * to.a + from.b * to.b) * k, (from.a * to.b - from.b * to.a) * k)
+    let (a, b) = (c.a * cos - c.b * sin, c.a * sin + c.b * cos)
+    let want = light(rgb(red))
+    let (low, high) = (0.0f64, 1.0f64)
+    for _i in 0..20 {
+        let l = (low + high) / 2.0
+        if light(fitted(Lab { l, a, b })) < want { low = l } else { high = l }
+    }
+    let done = fitted(Lab { l: high, a, b })
+    hex([coded(done.r), coded(done.g), coded(done.b)])
+}
+
+/// The variables of the pages.
+pub fn css(t: look.Theme) -> str {
+    let out = ":root{--ice:${t.glow};"
+    for (name, day, night) in RED {
+        let d = shade(day, t.accent)
+        out.push(if night.is_empty() { "--$name:$d;" } else { "--$name:light-dark($d,${shade(night, t.accent)});" })
+    }
+    out.push("}\n")
+    out
+}
+
+/// The light on the symbol, when the theme doesn't say.
+pub fn light_of(t: look.Theme) -> look.Light {
+    if t.light is .Some(l) { return l.clone() }
+    let (a, g) = (parts(t.accent) ?? [0.0, 0.0, 0.0], parts(t.glow) ?? [1.0, 1.0, 1.0])
+    let k = std.f64.min(1.35, 1.0 / std.f64.max(std.f64.max(a[0], std.f64.max(a[1], a[2])), 0.01))
+    let sign = [std.f64.pow(g[0], 2.2), std.f64.pow(g[1], 2.2), std.f64.pow(g[2], 2.2)]
+    look.Light {
+        rock: hex([a[0] * k, a[1] * k, a[2] * k])
+        sign: hex(sign)
+        halo: hex([sign[0] * sign[0] * 0.73, sign[1] * sign[1] * 0.73, sign[2] * sign[2] * 0.73])
+    }
+}
+
+/// The colours of the landscape, when the theme doesn't say: those of the red site with another hue.
+pub fn paint_of(t: look.Theme) -> look.Paint {
+    if t.paint is .Some(p) { return p.clone() }
+    let .Some(red) = look.blood().paint else { return paint_of(look.blood()) }
+    look.Paint {
+        sky_top: shade(red.sky_top, t.accent), sky: shade(red.sky, t.accent), horizon: shade(red.horizon, t.accent), sun: red.sun.clone()
+        far: shade(red.far, t.accent), near: shade(red.near, t.accent), grass_dark: shade(red.grass_dark, t.accent), grass_light: shade(red.grass_light, t.accent)
+        bloom: shade(red.bloom, t.accent), leaf_dark: shade(red.leaf_dark, t.accent), leaf_light: shade(red.leaf_light, t.accent)
+    }
+}
+
+test "the red site keeps its shades, and another accent gives shades that are as bright" {
+    assert css(look.blood()).contains("--link:light-dark(#c4001f,#ff8d86);")
+    for t in [look.forest(), look.cobalt(), look.obsidian(), look.theme("#808080", "#ffffff"), look.theme("#ffff00", "#ffffff")] {
+        for (_n, day, night) in RED {
+            for c in [day.clone(), night.clone()] {
+                if c.is_empty() { continue }
+                let (a, b) = (light(rgb(c)), light(rgb(shade(c, t.accent))))
+                assert std.f64.max(a - b, b - a) < 0.012
+            }
+        }
+    }
+}
+
+test "a grey accent makes a grey site" {
+    assert shade("#cf0a26", "#808080") == "#676767"
+}
+
+test "the light and the landscape are made from two colours when the theme leaves them out" {
+    let t = look.theme("#0b6e8a", "#ffe3a0")
+    assert light_of(t).sign.starts_with("#ff")
+    assert parts(paint_of(t).sky) is .Some(_)
+    assert paint_of(look.forest()).sky == "#3f8a6a"
+}
