@@ -108,9 +108,31 @@ test "old addresses and missing ones lead somewhere" {
         write(build("/p")?)?
         assert std.sys.Fs.read_text("/p/site/old/x.html")?.contains("url=../start/a.html")
         let gone = std.sys.Fs.read_text("/p/site/404.html")?
-        assert gone.contains("<base href=\"/ohara/\">")
-        assert gone.contains("href=\"start/a.html\"")
+        assert gone.contains("href=\"/ohara/start/a.html\"")
+        assert gone.contains("href=\"/ohara/kozuki/kozuki.css\"")
+        assert gone.contains("href=\"#k-main\"") && !gone.contains("<base")
         put("/p/kozuki.toml", "title = 'O'\n[redirect]\n'old.html' = 'gone.md'\n")?
         assert problem("/p", "").contains("gone.md")
+        put("/p/kozuki.toml", "title = 'O'\n[redirect]\n'./index.html' = 'start/a.md'\n")?
+        assert problem("/p", "").contains("index.html is a page")
+    }
+}
+
+test "docs in a folder of a repository link to the right place" {
+    provide { std.sys.MemFs } {
+        put("/r/.git/HEAD", "")?
+        put("/r/lib/x.rs", "")?
+        put("/r/web/logo.png", "")?
+        put("/r/web/kozuki.toml", "title = 'O'\nrepo = 'https://x.test/o'\n")?
+        put("/r/web/docs/SUMMARY.md", "[O](index.md)\n[A](a.md)\n")?
+        put("/r/web/docs/index.md", "# O\n")?
+        put("/r/web/docs/a.md", "# A\n\n[x](../../lib/x.rs) ![l](../logo.png)\n")?
+        write(build("/r/web")?)?
+        let a = std.sys.Fs.read_text("/r/web/site/a.html")?
+        assert a.contains("https://x.test/o/blob/HEAD/web/docs/a.md")
+        assert a.contains("https://x.test/o/blob/HEAD/lib/x.rs")
+        assert a.contains("https://x.test/o/raw/HEAD/web/logo.png")
+        put("/r/web/docs/a.md", "# A\n\n[x](../../lib/gone.rs)\n")?
+        assert problem("/r/web", "").contains("gone.rs")
     }
 }
