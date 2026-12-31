@@ -123,18 +123,6 @@ priv fn toc(p: Page) -> str {
     out
 }
 
-/// The start of `words`, cut after a word, for search engines.
-priv fn about(words: str) -> str {
-    let out = ""
-    for w in words.replace("\n", " ").split(" ") {
-        if w.is_empty() { continue }
-        if out.len() + w.len() > 155 { break }
-        if !out.is_empty() { out.push(" ") }
-        out.push(w)
-    }
-    kozuki.text.escape(out)
-}
-
 /// A number that decides which signs the stone of a project has.
 priv fn seed(title: str) -> u64 {
     let n: u64 = 7
@@ -179,6 +167,7 @@ priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
         ("NAME", kozuki.text.escape(p.entry.title)),
         ("SIGN", kozuki.glyph.svg(c.look.symbol, p.sign_name)),
         ("HTML", p.html.clone()),
+        ("COPY", if p.url == "404.html" { "" } else { "<button id=\"k-copy\" type=\"button\" hidden>Copy page</button>" }),
         ("SOURCE", source),
         ("NEXT", next.clone()),
         ("TOC", toc(p)),
@@ -207,7 +196,8 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("ROOT", root.clone()),
         ("VERSION", c.version.clone()),
         ("TITLE", title),
-        ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
+        ("ABOUT", kozuki.text.escape(about(c, p))),
+        ("FOUND", head(c, p)),
         ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),
         ("LOGO", logo.clone()),
         ("MATH", if p.html.contains("<math") || p.intro.contains("<math") || p.lead.contains("<math") { MATH_FONT } else { "" }),
@@ -337,6 +327,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     for a in c.actions {
         if !site.files.contains(a.page) { fail Problem { message: "kozuki.toml: the button \"${a.label}\" leads to ${a.page}, which isn't in SUMMARY.md" } }
     }
+    if !c.image.is_empty() && !site.assets.contains(c.image) { fail Problem { message: "kozuki.toml: there is no picture ${c.image} in ${c.source}" } }
     let logo = ""
     if !c.logo.is_empty() {
         if !c.logo.ends_with(".svg") { fail Problem { message: "kozuki.toml: the logo has to be an SVG" } }
@@ -373,6 +364,8 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         File { path: "kozuki/license.txt", text: kozuki.theme.LICENSE }
         File { path: "search.json", text: search_index(c, pages) }
     ]
+    // A project can have an `llms.txt` or a sitemap of its own.
+    for f in found_files(c, pages) { if !site.assets.contains(f.path) { files.push(f.clone()) } }
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
     if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(c, pages, logo) }) }
     for given in c.redirects {

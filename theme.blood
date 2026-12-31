@@ -6,7 +6,7 @@ pub const SHELL: str = r####"<!DOCTYPE html>
 <title>{{TITLE}}</title>
 <meta name="description" content="{{ABOUT}}">
 <meta name="generator" content="Kozuki">
-{{ICON}}<script>try{if(localStorage.kozuki)document.documentElement.dataset.theme=localStorage.kozuki}catch{}</script>
+{{FOUND}}{{ICON}}<script>try{if(localStorage.kozuki)document.documentElement.dataset.theme=localStorage.kozuki}catch{}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
 {{MATH}}<link rel="stylesheet" href="{{ROOT}}kozuki/kozuki.css?v={{VERSION}}">
@@ -36,7 +36,7 @@ pub const HOME: str = r####"<nav id="k-nav" class="away" aria-label="Pages">{{NA
 "####
 
 pub const PAGE: str = r####"<div id="k-doc"><nav id="k-nav" aria-label="Pages">{{NAV}}</nav>
-<main id="k-main" tabindex="-1"><div id="k-cap"><div><p>{{SECTION}}</p><h1{{TOP}}>{{NAME}}</h1></div>{{SIGN}}</div>
+<main id="k-main" tabindex="-1"><div id="k-cap"><div><p>{{SECTION}}</p><h1{{TOP}}>{{NAME}}</h1>{{COPY}}</div>{{SIGN}}</div>
 <div id="k-cols"><div><article id="k-art">{{HTML}}</article>{{SOURCE}}<nav id="k-next" aria-label="Previous and next page">{{NEXT}}</nav></div>{{TOC}}</div></main></div>
 "####
 
@@ -107,6 +107,7 @@ footer a{color:var(--ice)}footer span{margin-right:auto}
 #k-cap{background:linear-gradient(100deg,var(--dusk),var(--red) 62%,var(--hot));color:#fff;min-height:270px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:36px clamp(20px,4.5vw,72px);overflow:hidden;position:relative}
 #k-cap p{margin:0 0 10px;font-size:16px}
 #k-cap h1{font-size:clamp(34px,4.5vw,64px);margin:0;letter-spacing:-.02em;outline:0;font-weight:800}
+#k-copy{margin-top:18px;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#0000003d;color:#fff;font-size:15px}#k-copy:hover{background:#00000060}
 .glyph{fill:none;stroke:var(--ice);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #k-cap .glyph{width:200px;height:200px;flex:none;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--ice) 53%,transparent))}
 #k-cap .glyph path{stroke-dasharray:1;stroke-dashoffset:0;animation:carve .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--d)*70ms)}
@@ -243,7 +244,7 @@ main{outline:0}
 :root,:root[data-theme]{color-scheme:light}
 @page{margin:18mm}
 body{font-size:11pt}
-.skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
+.skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,#k-copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
 #k-doc,#k-cols,#k-bands section{display:block;padding:0}#k-art,#k-art>p,#k-art>ul,#k-art>ol{max-width:none}
 #k-cap,#k-hero{display:block;height:auto;min-height:0;padding:0 0 14px;margin-bottom:20px;background:none;color:#000;border-bottom:2px solid var(--red)}
 #k-bands h2{margin:0 0 14px}
@@ -296,6 +297,18 @@ document.addEventListener('click', e => {
   /* Browsers have no clipboard on pages without HTTPS. */
   (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
 });
+
+/* The page as Markdown, to paste it into a chat or a note. The text has to be there as a promise, because Safari only
+   lets a page copy right after a click. */
+const all = $('k-copy');
+if (all && navigator.clipboard && window.ClipboardItem) {
+  all.hidden = false;
+  all.onclick = () => {
+    const say = t => { all.textContent = t; setTimeout(() => all.textContent = 'Copy page', 1600) };
+    const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
+  };
+}
 
 /* Which heading is being read. */
 const toc = [...document.querySelectorAll('#k-toc a')];

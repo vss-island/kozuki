@@ -13,7 +13,9 @@ misspelled one can't go unnoticed.
 | `logo` | none | An SVG inside the source folder |
 | `symbol` | `"stone"` | What the picture of the home page shows. See [symbols and themes](#symbols-and-themes) |
 | `theme` | `"blood"` | The colours of the whole site, or a file with [a theme of your own](write/theme.md) |
-| `base` | none | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
+| `address` | none | The whole address of the site, such as `"https://vsslog.dev/poneglyph/"`. [What it is for](publish.md#help-others-find-your-pages) |
+| `image` | none | A PNG or JPEG inside the source folder that chats show with a link. It needs an `address` |
+| `base` | the folder in `address` | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
 | `anchors` | `"mdbook"` | How headings get their addresses. `"vitepress"` makes them the way VitePress does |
 
 ## Symbols and themes
@@ -75,7 +77,8 @@ repo = "https://github.com/vss-island/poneglyph"
 source = "docs"
 out = "target/docs"
 logo = "images/symbol.svg"
-base = "/poneglyph/"
+address = "https://vsslog.dev/poneglyph/"
+image = "images/preview.png"
 
 [[action]]
 label = "Build your first ledger"

@@ -38,4 +38,5 @@ blood test
 | [`glyph.blood`](../glyph.blood) | Carves the signs |
 | [`shades.blood`](../shades.blood) | Makes all colours from the few of a theme |
 | [`own.blood`](../own.blood) | Compiles the theme of a project |
+| [`found.blood`](../found.blood) | Writes what search engines, chats and AI agents read |
 | [`site.blood`](../site.blood) | Puts the site together and writes it |

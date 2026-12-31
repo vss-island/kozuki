@@ -1,0 +1,155 @@
+/// What helps search engines, chats and AI agents: Markdown copies of the pages, lists of them, and a sitemap.
+namespace kozuki
+
+/// Whether `word` ends a sentence. The dot of "e.g." or of a number in a list doesn't.
+priv fn ends_sentence(word: str) -> bool {
+    if word.ends_with("!") || word.ends_with("?") { return true }
+    if !word.ends_with(".") { return false }
+    let w = std.text.lower(word[0..word.len() - 1]).replace("(", "").clone()
+    if w.len() < 2 || w is "e.g" | "i.e" | "etc" | "vs" | "cf" { return false }
+    for i in 0..w.len() { if w.byte(i) < '0' || w.byte(i) > '9' { return true } }
+    false
+}
+
+/// The start of `words` as one line of about `most` bytes, cut after a sentence or else after a word. Only a word that
+/// fills most of the line is cut itself, as in languages that have no spaces.
+pub fn shorten(words: str, most: u64) -> str {
+    let out = ""
+    // Where the last whole sentence ends.
+    let stop: u64 = 0
+    for w in words.replace("\n", " ").split(" ") {
+        if w.is_empty() { continue }
+        if out.len() + w.len() > most {
+            if stop > most / 3 { return out[0..stop].clone() }
+            if out.len() > most / 3 { return "$out…" }
+            let n = most - out.len()
+            // The bytes after the first one of a character start with the bits 10.
+            while n > 0 && w.byte(n) / 64 == 2 { n -= 1 }
+            if !out.is_empty() { out.push(" ") }
+            let part = w[0..n].clone()
+            let end = part.rfind("。") ?? 0
+            return if end > most / 3 { "$out${part[0..end]}。" } else { "$out$part…" }
+        }
+        if !out.is_empty() { out.push(" ") }
+        out.push(w)
+        if ends_sentence(w) { stop = out.len() }
+    }
+    out
+}
+
+/// The Markdown of a page for reading elsewhere. A link to a file that isn't on the site gets its address in the
+/// repository, as on the page.
+priv fn copy_of(p: Page) -> str {
+    if p.away.is_empty() { return p.source.clone() }
+    let out: Vec<str> = []
+    let place = start()
+    for line in p.source.split("\n") {
+        let l = line.clone()
+        if !in_code(mut place, line) {
+            for (written, href) in p.away {
+                for before in ["](", "](<", "]: "] {
+                    let from: u64 = 0
+                    while true {
+                        let at = l.find_from("$before$written", from) ?? l.len()
+                        if at == l.len() { break }
+                        let word = at + before.len()
+                        let end = word + written.len()
+                        from = end
+                        if end < l.len() && !(l.byte(end) == ')' || l.byte(end) == '>' || std.text.is_ascii_space(l.byte(end))) { continue }
+                        l = "${l[0..word]}$href${l[end..l.len()]}"
+                        from = word + href.len()
+                    }
+                }
+            }
+        }
+        out.push(l)
+    }
+    std.text.join(out, "\n")
+}
+
+/// The full address of the file `path` of the site, or its path when the settings have no `address`.
+pub fn full(c: Config, path: str) -> str { "${c.address}${kozuki.text.encode(path)}" }
+
+/// The address of a page as a link should have it: the home page is the folder itself.
+priv fn page_address(c: Config, p: Page) -> str { if p.url == "index.html" { c.address.clone() } else { full(c, p.url) } }
+
+/// What a page is about, in a sentence or two.
+pub fn about(c: Config, p: Page) -> str {
+    if p.url != "index.html" { return shorten(p.words, 155) }
+    if c.tagline.is_empty() { shorten(p.lead_words, 155) } else { c.tagline.clone() }
+}
+
+/// The part of the `head` that search engines and chats read.
+pub fn head(c: Config, p: Page) -> str {
+    let title = kozuki.text.escape(if p.url == "index.html" { c.title } else { p.entry.title })
+    let out = "<meta property=\"og:type\" content=\"${if p.url == "index.html" { "website" } else { "article" }}\">\n"
+    out.push("<meta property=\"og:site_name\" content=\"${kozuki.text.escape(c.title)}\">\n<meta property=\"og:title\" content=\"$title\">\n")
+    out.push("<meta property=\"og:description\" content=\"${kozuki.text.escape(about(c, p))}\">\n")
+    if p.url == "404.html" { return "<meta name=\"robots\" content=\"noindex\">\n" }
+    if !c.address.is_empty() {
+        let address = kozuki.text.escape(page_address(c, p))
+        out.push("<link rel=\"canonical\" href=\"$address\">\n<meta property=\"og:url\" content=\"$address\">\n")
+        if !c.image.is_empty() { out.push("<meta property=\"og:image\" content=\"${kozuki.text.escape(full(c, c.image))}\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n") }
+    }
+    let copy = kozuki.text.escape(kozuki.text.link_between(p.url, p.entry.file))
+    out.push("<link rel=\"alternate\" type=\"text/markdown\" href=\"$copy\">\n")
+    out
+}
+
+/// Text that can't end the brackets of a link.
+priv fn in_brackets(s: str) -> str { s.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]") }
+
+/// `llms.txt`: the pages with a line about each, in the form of https://llmstxt.org.
+priv fn list(c: Config, pages: Vec<Page>) -> str {
+    let out = "# ${c.title}\n"
+    for p in pages { if p.url == "index.html" { out.push("\n> ${about(c, p)}\n") } }
+    out.push("\nAll pages in one file: [llms-full.txt](${full(c, "llms-full.txt")})\n")
+    let section = ""
+    let first = true
+    for p in pages {
+        if first || p.entry.section != section {
+            section = p.entry.section.clone()
+            out.push("\n## ${if section.is_empty() { "Pages" } else { section }}\n\n")
+            first = false
+        }
+        let words = about(c, p)
+        out.push("- [${in_brackets(p.entry.title)}](${full(c, p.entry.file)})${if words.is_empty() { "" } else { ": $words" }}\n")
+    }
+    out
+}
+
+priv fn everything(c: Config, pages: Vec<Page>) -> str {
+    let out = ""
+    for p in pages { out.push("<!-- ${full(c, p.entry.file)} -->\n\n${copy_of(p).trim()}\n\n") }
+    out
+}
+
+/// The files that help others to find and read the pages.
+pub fn found_files(c: Config, pages: Vec<Page>) -> Vec<File> {
+    let out: Vec<File> = [File { path: "llms.txt", text: list(c, pages) }, File { path: "llms-full.txt", text: everything(c, pages) }]
+    for p in pages { out.push(File { path: p.entry.file.clone(), text: copy_of(p) }) }
+    if c.address.is_empty() { return out }
+    let map = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+    for p in pages { map.push("<url><loc>${kozuki.text.escape(page_address(c, p))}</loc></url>\n") }
+    map.push("</urlset>\n")
+    out.push(File { path: "sitemap.xml", text: map })
+    out
+}
+
+test "a long text is cut after a sentence or a word" {
+    assert shorten("one  two\nthree", 8) == "one two…"
+    assert shorten("One two. Three four", 16) == "One two."
+    assert shorten("One two. Three", 9) == "One two."
+    assert shorten("one", 99) == "one"
+    assert shorten("Take a file, e.g. this", 18) == "Take a file, e.g.…"
+    assert shorten("First. 1. x word", 11) == "First."
+    assert shorten("https://x.test/abcdef", 10) == "https://x.…"
+    assert shorten("文書を読む", 7) == "文書…"
+    assert shorten("文書。読む", 10) == "文書。"
+}
+
+test "links in a copy lead somewhere" {
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), signs: Map.new(), blob: "https://h.test/r/blob/HEAD", source: "docs", vitepress: false, tagline: false }
+    let p = render(Entry { section: "", title: "A", file: "a.md" }, "[x](../x.rs) [y](../x.rs#L2 \"t\") [r]\n\n[r]: ../y.rs\n\n```\n[x](../x.rs)\n```\n", site, false)
+    assert copy_of(p) == "[x](https://h.test/r/blob/HEAD/x.rs) [y](https://h.test/r/blob/HEAD/x.rs#L2 \"t\") [r]\n\n[r]: https://h.test/r/blob/HEAD/y.rs\n\n```\n[x](../x.rs)\n```\n"
+}
