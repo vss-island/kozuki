@@ -5,7 +5,7 @@ priv const BOX: str = r##"{"id":"b","type":"rectangle","x":10,"y":20,"width":200
 priv fn scene(elements: str) -> str { "{\"type\":\"excalidraw\",\"elements\":[$elements],\"appState\":{\"viewBackgroundColor\":\"#ffffff\"},\"files\":{}}" }
 
 /// The page `start/a.md` with `text`, on a site that has the drawing `elements`.
-priv fn page_with(elements: str, text: str) -> Page {
+priv fn drawn_on(elements: str, text: str) -> Page {
     let site = Site {
         files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new()
         blob: "", source: "docs", vitepress: false, tagline: false
@@ -21,18 +21,20 @@ priv const SHOWN: str = "![It says \"hi\"](../images/x.excalidraw)\n"
 
 test "a drawing becomes a part of the page" {
     let text = r##"{"id":"t","type":"text","x":0,"y":0,"width":90,"height":25,"text":"A <b> & c","containerId":"b","fontFamily":5}"##
-    let p = page_with("$BOX,$text", "Before.\n\n$SHOWN\nAfter.\n")
+    let p = drawn_on("$BOX,$text", "Before.\n\n$SHOWN\nAfter.\n")
     assert p.broken.is_empty()
     assert p.html.contains("<p>Before.</p>\n<span class=\"drawing\" tabindex=\"0\"><svg role=\"img\" aria-label=\"It says &quot;hi&quot;\"")
     assert p.html.contains("fill=\"#a5d8ff\"")
     assert p.html.contains(">A &lt;b&gt; &amp; c</text>")
     assert p.html.contains("</svg></span>\n<p>After.</p>")
-    assert p.words.contains("A <b> & c")
+    assert p.drawn.len() == 1 && p.drawn[0].contains("A <b> & c")
+    // They would hide what the page is about from search engines.
+    assert !p.words.contains("A <b>")
     assert !p.html.contains("<img")
 }
 
 test "a drawing in the middle of a text stays in its paragraph" {
-    let p = page_with(BOX, "See ../images/x.excalidraw ![x](../images/x.excalidraw) here.\n")
+    let p = drawn_on(BOX, "See ../images/x.excalidraw ![x](../images/x.excalidraw) here.\n")
     assert p.html.starts_with("<p>See")
     assert p.html.contains("</span> here.</p>")
 }
@@ -40,40 +42,66 @@ test "a drawing in the middle of a text stays in its paragraph" {
 priv fn linked(to: str) -> str { BOX.replace("\"id\":\"b\"", "\"id\":\"b\",\"link\":\"$to\"") }
 
 test "links in a drawing lead to pages and are checked" {
-    let p = page_with(linked("b.md"), SHOWN)
+    let p = drawn_on(linked("b.md"), SHOWN)
     assert p.broken.is_empty() && p.html.contains("<a href=\"b.html\">") && p.html.contains("role=\"group\"")
-    assert page_with(linked("https://example.com/?a=1&b"), SHOWN).html.contains("<a href=\"https://example.com/?a=1&amp;b\">")
+    assert drawn_on(linked("https://example.com/?a=1&b"), SHOWN).html.contains("<a href=\"https://example.com/?a=1&amp;b\">")
     for bad in ["javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "gone.md", "java\\tscript:alert(1)"] {
-        let q = page_with(linked(bad), SHOWN)
+        let q = drawn_on(linked(bad), SHOWN)
         assert q.broken.len() == 1 && q.broken[0].contains("in images/x.excalidraw")
     }
     // A link can't stand inside another one.
-    assert !page_with(linked("b.md"), "[![x](../images/x.excalidraw)](b.md)\n").html.contains("<a href=\"b.html\"><g")
+    assert !drawn_on(linked("b.md"), "[![x](../images/x.excalidraw)](b.md)\n").html.contains("<a href=\"b.html\"><g")
 }
 
 test "what isn't a colour or a picture stays out of the page" {
-    let p = page_with(BOX.replace("#a5d8ff", "url(https://example.com/x)"), SHOWN)
+    let p = drawn_on(BOX.replace("#a5d8ff", "url(https://example.com/x)"), SHOWN)
     assert p.broken.is_empty() && !p.html.contains("url(")
     let image = r##"{"id":"i","type":"image","x":0,"y":0,"width":9,"height":9,"fileId":"gone"}"##
-    assert page_with(image, SHOWN).broken[0].contains("a picture in it is missing")
+    assert drawn_on(image, SHOWN).broken[0].contains("a picture in it is missing")
 }
 
 test "a drawing that can't be read is reported with its page" {
     for (elements, why) in [("{", "damaged"), ("", "empty"), (r##"{"type":"hologram"}"##, "no support for \"hologram\"")] {
-        let p = page_with(elements, SHOWN)
+        let p = drawn_on(elements, SHOWN)
         assert p.broken.len() == 1
         assert p.broken[0].starts_with("start/a.md: images/x.excalidraw can't be drawn: ") && p.broken[0].contains(why)
     }
-    let p = page_with(BOX, "![x](../images/gone.excalidraw)\n")
+    let p = drawn_on(BOX, "![x](../images/gone.excalidraw)\n")
     assert p.broken.len() == 1 && p.broken[0].contains("leads to nothing")
 }
 
 test "the label of an arrow stands on its line, and names in a drawing appear once" {
     let arrow = r##"{"id":"a","type":"arrow","x":0,"y":0,"width":200,"height":0,"points":[[0,0],[200,0]],"seed":3,"endArrowhead":"triangle"}"##
     let label = r##"{"id":"l","type":"text","x":900,"y":900,"width":40,"height":20,"text":"sends","containerId":"a"}"##
-    let html = page_with("$arrow,$label", SHOWN).html
+    let html = drawn_on("$arrow,$label", SHOWN).html
     assert html.contains("<g transform=\"translate(80 -10)\"")
     assert html.split("<mask id=").len() == 2 && html.split(" mask=\"url(#").len() == 2
+}
+
+test "a drawing that is in a page twice has other names each time" {
+    let arrow = r##"{"id":"a","type":"arrow","x":0,"y":0,"width":200,"height":0,"points":[[0,0],[200,0]],"seed":3}"##
+    let label = r##"{"id":"l","type":"text","x":0,"y":0,"width":40,"height":20,"text":"sends","containerId":"a"}"##
+    let parts = drawn_on("$arrow,$label", "$SHOWN\n$SHOWN").html.split("<mask id=\"")
+    assert parts.len() == 3
+    assert parts[1][0..(parts[1].find("\"") ?? 0)] != parts[2][0..(parts[2].find("\"") ?? 0)]
+}
+
+test "things without a name don't belong to each other" {
+    let text = r##"{"type":"text","x":0,"y":0,"width":40,"height":20,"text":"WORD"}"##
+    let html = drawn_on("${BOX.replace("\"id\":\"b\",", "")},${text.replace("WORD", "Hello")},${text.replace("WORD", "World")}", SHOWN).html
+    assert html.contains(">Hello</text>") && html.contains(">World</text>")
+}
+
+test "a small file can't ask for a huge page" {
+    let points: Vec<str> = []
+    for i in 0..100u64 { points.push("[${i * 10},${(i % 2) * 100000}]") }
+    let line = r##"{"type":"line","x":0,"y":0,"backgroundColor":"red","fillStyle":"hachure","strokeWidth":0.1,"points":["##
+    let p = drawn_on("$line${std.text.join(points, ",")},[0,0]]}", SHOWN)
+    assert p.html.len() < 1000 && p.broken[0].contains("too many lines")
+    // Many large shapes are fine.
+    let some: Vec<str> = []
+    for _ in 0..50u64 { some.push(BOX.replace("\"solid\"", "\"cross-hatch\"").replace("200", "2000")) }
+    assert drawn_on(std.text.join(some, ","), SHOWN).broken.is_empty()
 }
 
 /// The same scene as the pictures that Excalidraw exports have it.
@@ -96,6 +124,12 @@ test "a picture with its scene inside is a drawing, and another one stays a pict
     png.push_str("${chunk}....")
     assert kozuki.excalidraw.source("a.excalidraw.PNG", png.view_of().to_vec()) == .Some(text.clone())
     assert kozuki.excalidraw.source("a.excalidraw.png", png.view_of()[0..60].to_vec()) is .None
+    // The name of the scene without a scene.
+    let bare = std.bytes.Bytes.new()
+    bare.push_str("12345678")
+    bare.push_u32_be(31)
+    bare.push_str("tEXtapplication/vnd.excalidraw+json....")
+    assert kozuki.excalidraw.source("a.excalidraw.png", bare.view_of().to_vec()) is .None
 }
 
 test "only a site with a drawing gets the font for it" {

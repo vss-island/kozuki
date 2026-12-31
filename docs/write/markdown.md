@@ -170,6 +170,8 @@ These files work:
 A link on a shape works on the page. It can be an address, or the path of a page such as `pages.md`, written as in the
 Markdown of the page that shows the drawing. A website inside a drawing isn't loaded, and its address stands there instead.
 
+A drawing can have up to 32 MB of pictures. If its shapes need far too many lines to fill them, the build stops and says so.
+
 Chinese, Japanese and Korean text has the font of the reader's computer, not a hand-drawn one.
 
 ## A statement and its result

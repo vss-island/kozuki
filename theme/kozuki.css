@@ -111,7 +111,7 @@ code:has(>:is(.plus,.minus)) .l{position:relative;padding-left:35px}
 @media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
 @font-face{font-family:Excalifont;src:url(excalifont.woff2) format("woff2");font-display:swap}
 .drawing{display:block;margin:28px 0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow-x:auto;scrollbar-width:thin}
-.drawing>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:calc(var(--w)*.6px);overflow:visible}.drawing text{white-space:pre}
+.drawing>svg{display:block;font-weight:400;font-style:normal;font-stretch:normal;letter-spacing:normal;margin:auto;max-width:100%;height:auto;min-width:calc(var(--w)*.6px);overflow:visible}.drawing text{white-space:pre}
 /* Drawings are made for a light page. On a dark one they change as they do in Excalidraw, and photos in them stay. */
 :root[data-theme=dark] .drawing>svg{filter:invert(93%) hue-rotate(180deg)}
 :root[data-theme=dark] .drawing image:not([href^="data:image/svg"]){filter:invert(1) hue-rotate(180deg)}

@@ -233,7 +233,7 @@ pub fn search_index(c: Config, pages: Vec<Page>) -> str {
         for h in p.headings { headings.push(IndexHeading { id: h.id.clone(), text: h.text.clone() }) }
         out.push(IndexPage {
             url: kozuki.text.encode(p.url), title: p.entry.title.clone(), section: p.entry.section.clone()
-            sign: std.text.join(kozuki.glyph.strokes(c.look.symbol, p.sign_name), "|"), headings, words: one_space(p.words)
+            sign: std.text.join(kozuki.glyph.strokes(c.look.symbol, p.sign_name), "|"), headings, words: one_space("${p.words} ${std.text.join(p.drawn, " ")}")
         })
     }
     std.json.encode(Index { pages: out })

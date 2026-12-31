@@ -128,8 +128,8 @@ pub fn source(path: str, bytes: Vec<u8>) -> Option<str> {
         for i in 0..4u64 { size = size * 256 + bytes[at + i].to_u64() }
         if at + 12 + size > bytes.len() { return .None }
         let body = wide(bytes[at + 4..at + 8 + size])
-        let mark = "tEXtapplication/vnd.excalidraw+json"
-        if body.starts_with(mark) { return unpacked(body[mark.len() + 1..body.len()].clone()) }
+        let mark = "tEXtapplication/vnd.excalidraw+json\0"
+        if body.starts_with(mark) { return unpacked(body[mark.len()..body.len()].clone()) }
         at += 12 + size
     }
     .None
@@ -152,9 +152,10 @@ priv fn colour(v: std.json.Value, key: str, other: str) -> str {
     let c = text_of(v, key) ?? other
     let clear = c.len() == 5 && c.starts_with("#") && c.ends_with("0") || c.len() == 9 && c.starts_with("#") && c.ends_with("00")
     if c == "transparent" || clear { return "" }
+    if std.text.lower(c).contains("url(") { return other.clone() }
     for i in 0..c.len() {
         let b = c.byte(i)
-        // Letters, numbers and what `rgb(0, 0, 0)` needs. An address such as `url(...)` isn't a colour.
+        // Letters, numbers and what `rgb(0, 0, 0)` needs.
         if !std.text.is_ascii_alnum(b) && b != '#' && b != '(' && b != ')' && b != ',' && b != '.' && b != '%' && b != ' ' { return other.clone() }
     }
     c
@@ -228,6 +229,27 @@ priv fn item(v: std.json.Value, files: Option<view std.json.Value>, nth: u64) ->
     }
 }
 
+/// How much work it is to fill `e` with lines: about two for each line, and a bit for the way along its outline.
+priv fn effort(e: Item) -> f64 {
+    if e.fill.is_empty() || e.fill == "solid" { return 0.0 }
+    let around = match e.kind {
+        "rectangle" | "diamond" | "ellipse" | "embeddable" | "iframe" => 2.0 * (std.f64.abs(e.width) + std.f64.abs(e.height)),
+        "line" | "freedraw" => {
+            let sum = 0.0f64
+            for i in 1..e.points.len() { sum += std.f64.hypot(e.points[i].x - e.points[i - 1].x, e.points[i].y - e.points[i - 1].y) }
+            if is_loop(e.points) { sum } else { 0.0 }
+        },
+        _ => 0.0,
+    }
+    let gap = std.f64.max(1.0, std.f64.floor(e.thick * 4.0 + 0.5))
+    around * (1.0 / gap + 0.02) * (if e.fill == "hachure" { 1.0 } else { 2.0 })
+}
+
+/// The most effort that a drawing may take, and the most bytes that its pictures may have. A small file could ask for a page
+/// of many gigabytes otherwise.
+priv const MOST_EFFORT: f64 = 300000.0
+priv const MOST_BYTES: u64 = 33554432
+
 priv const KINDS: str = " rectangle diamond ellipse line arrow freedraw text image frame magicframe embeddable iframe "
 
 priv struct Wrong {
@@ -240,6 +262,7 @@ pub fn read(text: str) -> Result<Scene, str> {
     let .Some(list) = v.get_view("elements") else { return .Err("it isn't a file of Excalidraw") }
     if !list.is_array() { return .Err("it isn't a file of Excalidraw") }
     let items: Vec<Item> = []
+    let (work, bytes) = (0.0f64, 0u64)
     for i in 0..list.len() {
         let .Some(e) = list.at_view(i) else { continue }
         let kind = text_of(e, "type") ?? ""
@@ -248,7 +271,13 @@ pub fn read(text: str) -> Result<Scene, str> {
             return .Err("there is no support for \"$kind\" in it")
         }
         match try item(e, v.get_view("files"), i) {
-            .Ok(done) => items.push(done.clone()),
+            .Ok(done) => {
+                work += effort(done)
+                bytes += done.image.len()
+                if work > MOST_EFFORT { return .Err("filling its shapes takes too many lines. Make them smaller, or fill them with one colour") }
+                if bytes > MOST_BYTES { return .Err("its pictures are too large. Together they can have 32 MB, counted each time they are shown") }
+                items.push(done.clone())
+            },
             .Err(w) => return .Err(w.why.clone()),
         }
     }
@@ -673,7 +702,8 @@ priv fn put(mut s: Sheet, e: Item, label: Option<view Item>, back: str, opacity:
 pub fn Scene.svg(s: Scene, id: str, about: str, links: bool) -> str {
     let sheet = Sheet { out: "", box: Box.none() }
     let places: Map<str, u64> = Map.new()
-    for i in 0..s.items.len() { places.insert(s.items[i].id.clone(), i) }
+    // Files that weren't made by Excalidraw may leave the names out.
+    for i in 0..s.items.len() { if !s.items[i].id.is_empty() { places.insert(s.items[i].id.clone(), i) } }
     let labels: Map<str, u64> = Map.new()
     for i in 0..s.items.len() { if s.items[i].kind == "text" && places.contains(s.items[i].holder) { labels.insert(s.items[i].holder.clone(), i) } }
     for i in 0..s.items.len() {
@@ -690,7 +720,7 @@ pub fn Scene.svg(s: Scene, id: str, about: str, links: bool) -> str {
             if e.kind == "text" && places.contains(e.holder) { continue }
             let frame = places.lookup(e.frame)
             let opacity = e.opacity * (if frame is .Some(f) { s.items[f].opacity } else { 1.0 })
-            let label: Option<view Item> = if labels.lookup(e.id) is .Some(t) { .Some(s.items[t]) } else { .None }
+            let label: Option<view Item> = if places.lookup(e.id) == .Some(i) { if labels.lookup(e.id) is .Some(t) { .Some(s.items[t]) } else { .None } } else { .None }
             let link = links && !e.link.is_empty()
             if frame is .Some(f) { sheet.out.push("<g clip-path=\"url(#$id-f$f)\">") }
             if link { sheet.out.push("<a href=\"${kozuki.text.escape(e.link)}\">"); linked = true }

@@ -36,6 +36,8 @@ pub struct Page {
     pub outside: Vec<Link>
     /// The words of the page, for the search.
     pub words: str
+    /// The words of each drawing in the page, for the search.
+    pub drawn: Vec<str>
     pub broken: Vec<str>
 }
 
@@ -214,8 +216,9 @@ priv fn put_drawing(mut p: Page, site: Site, mut o: Inline, file: str, about: st
                 if p.links.len() > links { p.links[links].written = "$link in $file" }
                 if p.broken.len() > broken { p.broken[broken] = "${p.entry.file}: the link \"$link\" in $file leads to nothing" }
             }
-            p.words.push(" ${scene.words()} ")
-            let id = "drawing-${std.hash.xxh64(std.bytes.of_str(file), 1)}"
+            // The same drawing can be in a page twice, so its name isn't enough.
+            let id = "drawing-${std.hash.xxh64(std.bytes.of_str(file), 1)}-${p.drawn.len()}"
+            p.drawn.push(scene.words())
             o.html.push("<span class=\"drawing\" tabindex=\"0\">${scene.svg(id, about, !o.linked)}</span>")
         },
     }
@@ -521,7 +524,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            sign_name: "", entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
+            sign_name: "", entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", drawn: [], broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, notes: ready.notes, starts: [], waiting: .None, used: Set.new()
     }
