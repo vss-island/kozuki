@@ -20,7 +20,7 @@ pub struct Redirect {
 }
 
 /// The symbols that the picture of the home page can show. The first one is the default.
-pub const SYMBOLS: [str; 7] = ["stone", "tree", "tortoise", "apple", "neuron", "chisel", "owl"]
+pub const SYMBOLS: [str; 7] = ["stone", "tree", "tortoise", "apple", "neuron", "chisel", "giants"]
 
 /// The colours that a site can have. The first ones are the default.
 pub const THEMES: [str; 7] = ["blood", "forest", "ember", "lagoon", "cobalt", "obsidian", "orchid"]
@@ -37,7 +37,7 @@ pub struct Config {
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
-    /// Which of `SYMBOLS` floats over the sea of the home page.
+    /// Which of `SYMBOLS` stands in the landscape of the home page.
     pub symbol: str
     /// Which of `THEMES` colours the site.
     pub theme: str
