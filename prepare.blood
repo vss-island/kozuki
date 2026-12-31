@@ -1,5 +1,5 @@
 /// What the docs use beyond plain Markdown, turned into Markdown and HTML before a page is read:
-/// footnotes, and boxes and tabs between lines of `:::`.
+/// footnotes, and boxes, tabs, steps and cards between lines of `:::`.
 namespace kozuki
 
 /// The source of a page, ready for the Markdown parser.
@@ -285,7 +285,7 @@ priv fn starts_box(s: str) -> bool {
     while at < s.len() && s.byte(at) == ':' { at += 1 }
     let rest = s[at..s.len()].trim().clone()
     let kind = rest[0..rest.find(" ") ?? rest.len()].clone()
-    kind == "code-group" || kind == "details" || box_of(kind) is .Some(_)
+    kind is "code-group" | "steps" | "cards" || kind == "details" || box_of(kind) is .Some(_)
 }
 
 /// Turns the source of a page into Markdown that the parser knows.
@@ -323,8 +323,8 @@ pub fn prepare(source: str) -> Prepared {
         let gap = rest.find(" ") ?? rest.len()
         let kind = rest[0..gap].clone()
         let title = rest[gap..rest.len()].trim().clone()
-        if kind == "code-group" {
-            out.push("\n$pad<div class=\"tabs\">\n\n")
+        if kind is "code-group" | "steps" | "cards" {
+            out.push("\n$pad<div class=\"${if kind == "code-group" { "tabs" } else { kind }}\">\n\n")
             open.push(("</div>", column))
         } else if kind == "details" {
             let name = if title.is_empty() { "Details" } else { title }

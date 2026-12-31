@@ -115,7 +115,7 @@ priv fn next_links(c: Config, pages: Vec<Page>, at: u64) -> str {
 priv fn toc(p: Page) -> str {
     if p.headings.is_empty() { return "" }
     let out = "<nav id=\"k-toc\" aria-label=\"On this page\"><b>On this page</b>"
-    for h in p.headings { out.push("<a href=\"#${h.id}\">${kozuki.text.escape(h.text)}</a>") }
+    for h in p.headings { out.push("<a${if h.level == 3 { " class=\"sub\"" } else { "" }} href=\"#${h.id}\">${kozuki.text.escape(h.text)}</a>") }
     out.push("</nav>")
     out
 }
@@ -190,7 +190,7 @@ pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
 
 /// The page that a server shows for an address that doesn't exist, whatever folder it is in.
 priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
-    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), blob: "", source: "", vitepress: false, tagline: false }
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), signs: Map.new(), blob: "", source: "", vitepress: false, tagline: false }
     let p = render(Entry { section: "", title: "Page not found", file: "404.md" }, "There is no page at this address. It may have moved, so look for it in the list of pages, or search for it.\n", site, false)
     wrap(c, p, logo, page_main(c, pages, p, ""))
 }
@@ -307,7 +307,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     }
     let list = entries(read_text("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
     let site = Site {
-        files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new()
+        files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), signs: Map.new()
         blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
         source: std.path.join(c.folder, c.source)
         vitepress: c.vitepress
@@ -316,9 +316,16 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     find_assets(source, "", mut site.assets, mut site.others)?
     // The theme makes the site, and isn't a part of it.
     let _ = site.assets.remove(std.path.relative(std.path.normalize(c.source), std.path.normalize(c.theme_file)))
+    let names: Map<str, str> = Map.new()
+    let taken: Set<str> = Set.new()
     for e in list {
         let url = url_of(e.file)
         if site.pages.lookup(url) is .Some(other) { fail Problem { message: "${e.file} and $other would both become $url. Keep one of them" } }
+        if url != "index.html" {
+            let name = sign_name(c.look.symbol, e.file, mut taken)
+            site.signs.insert(e.file.clone(), kozuki.glyph.svg(c.look.symbol, name))
+            names.insert(e.file.clone(), name)
+        }
         site.pages.insert(url, e.file.clone())
         let _ = site.files.insert(e.file.clone())
     }
@@ -332,14 +339,13 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         logo = read_text("$source/${c.logo}", c.logo)?
     }
     let pages: Vec<Page> = []
-    let taken: Set<str> = Set.new()
     let folders = Folders.of(source, top)?
     for e in move list {
         let (text, missing_files) = with_files(read_text("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
         let home = url_of(e.file) == "index.html"
         let page = render(move e, text, site, home)
         for why in missing_files { page.broken.push("${page.entry.file}: $why") }
-        if !home { page.sign_name = sign_name(c.look.symbol, page.entry.file, mut taken) }
+        page.sign_name = names.lookup(page.entry.file) ?? ""
         pages.push(page)
     }
     let wrong = broken_links(pages)

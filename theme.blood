@@ -155,6 +155,20 @@ code:has(>:is(.plus,.minus)) .l{position:relative;padding-left:35px}
 .tab{border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--soft);white-space:nowrap;font-size:15px}
 .tab[aria-selected=true]{background:var(--code);color:var(--pale)}
 .tabs.on .code{margin-top:0;border-top-left-radius:0}.tabs.on figcaption>span{visibility:hidden}
+.steps>ol{list-style:none;margin:28px 0;padding:0;counter-reset:step}
+.steps>ol>li{counter-increment:step;position:relative;margin:0;padding:3px 0 28px 56px}
+.steps>ol>li:last-child{padding-bottom:0}
+.steps>ol>li:before{content:counter(step);position:absolute;left:0;top:0;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--red);color:#fff;font:700 16px var(--disp)}
+.steps>ol>li:not(:last-child):after{content:"";position:absolute;left:16px;top:42px;bottom:8px;width:2px;background:var(--line)}
+.steps>ol>li>p:first-child{margin-top:0}.steps>ol>li>:last-child{margin-bottom:0}
+.cards>ul{list-style:none;margin:28px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:16px}
+.cards>ul>li{position:relative;margin:0;padding:20px 22px;background:var(--panel);border-radius:14px;color:var(--soft);font-size:15.5px;line-height:1.5}
+.cards>ul>li>p{margin:0}.cards>ul>li>p+p{margin-top:8px}
+.cards li a:first-of-type{display:block;margin-bottom:4px;color:var(--ink);font:700 17px/1.3 var(--disp);font-stretch:115%;text-decoration:none}
+.cards li a:first-of-type:after{content:"";position:absolute;inset:0;border-radius:14px}
+.cards li a:first-of-type:hover:after,.cards li a:first-of-type:focus-visible:after{box-shadow:inset 0 0 0 2px var(--link)}
+.cards li a:not(:first-of-type){position:relative}
+.cards .glyph{display:block;width:46px;height:46px;margin-bottom:14px;stroke:var(--link);stroke-width:7}
 details{margin:24px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary:before{content:"+";width:1.3em;color:var(--red);font-weight:700}[open]>summary:before{content:"−"}
 .notes{margin-top:56px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
 sup{line-height:0;font-size:.75em}sup a{padding:6px 3px;text-decoration:none}.back{text-decoration:none;padding:4px 6px}.back:after{content:"↩\fe0e"}
@@ -168,6 +182,7 @@ td code{overflow-wrap:normal}td{padding:13px 20px 13px 0;border-bottom:1px solid
 #k-toc{position:sticky;top:96px;align-self:start;max-height:calc(100dvh - 130px);overflow:auto;font-size:14.5px;scrollbar-width:thin}
 #k-toc b{display:block;margin-bottom:8px;font-weight:600}
 #k-toc a{display:block;padding:5px 0;color:var(--soft);text-decoration:none;line-height:1.4}
+#k-toc a.sub{padding-left:14px}
 #k-toc a:hover{color:var(--ink)}#k-toc a.on{color:var(--link);font-weight:600}
 #k-next{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:80px}
 #k-next a{display:flex;gap:18px;align-items:center;background:var(--panel);border-radius:14px;padding:18px 22px;text-decoration:none;color:var(--ink);font:700 17px/1.25 var(--disp);font-stretch:115%}
@@ -212,6 +227,25 @@ table{font-size:14.5px}#k-bands table{font-size:15px}}
 main{outline:0}
 #k-nav.away{display:none}
 @media(max-width:940px){.open #k-nav.away{display:block}}
+
+/* paper: only what someone reads */
+@media print{
+:root,:root[data-theme]{color-scheme:light}
+@page{margin:18mm}
+body{font-size:11pt}
+.skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
+#k-doc,#k-cols,#k-bands section{display:block;padding:0}#k-art,#k-art>p,#k-art>ul,#k-art>ol{max-width:none}
+#k-cap,#k-hero{display:block;height:auto;min-height:0;padding:0 0 14px;margin-bottom:20px;background:none;color:#000;border-bottom:2px solid var(--red)}
+#k-bands h2{margin:0 0 14px}
+#k-hero>div{padding:0;width:auto}#k-hero p{text-shadow:none}#k-cap .glyph{display:none}
+.start,#k-bands section:nth-child(n){background:none;color:#000;padding:0 0 20px}#k-bands section:nth-child(n) :is(a,th,.body){color:#000}
+h1,h2,h3,h4,figcaption{break-after:avoid}figure,tr,blockquote,.cards li,img{break-inside:avoid}
+.code,.res,.start .code{background:#fff;color:#000;border:1px solid #999}.code *{color:#000!important}.code figcaption{padding-block:8px 0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}pre code:has(>.l){width:auto}.dim .l:not(.focus){opacity:1}
+.diagram,.l:not(#k),.steps>ol>li:before{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.tabs .code[hidden]{display:block!important;margin-top:16px}.tabs.on figcaption>span{visibility:visible}
+details::details-content{display:block;content-visibility:visible;block-size:auto}
+#k-art :is(p,li) a[href^=http]:after{content:" (" attr(href) ")";font-size:.85em;overflow-wrap:anywhere}}
 "####
 
 pub const JS: str = r####"/*! Kozuki, MIT License: see license.txt in this folder. */
@@ -258,11 +292,15 @@ const toc = [...document.querySelectorAll('#k-toc a')];
 if (toc.length) {
   let wait = 0;
   const heads = toc.map(a => $(decodeURIComponent(a.hash.slice(1))));
+  const box = toc[0].parentNode;
   const spy = () => {
     wait = 0;
     let on = 0;
     heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < 140) on = i });
     toc.forEach((a, i) => a.classList.toggle('on', i === on));
+    /* A long list scrolls along with the page. */
+    const y = toc[on].offsetTop;
+    if (y < box.scrollTop || y > box.scrollTop + box.clientHeight - 60) box.scrollTop = y - box.clientHeight / 3;
   };
   addEventListener('scroll', () => { if (!wait) wait = requestAnimationFrame(spy) }, { passive: true });
   spy();
