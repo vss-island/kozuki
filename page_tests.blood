@@ -1,7 +1,7 @@
 namespace kozuki
 
 priv fn site_of(files: Vec<str>) -> Site {
-    let s = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs", vitepress: false, tagline: false }
+    let s = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), signs: Map.new(), blob: "https://example.com/blob/HEAD", source: "docs", vitepress: false, tagline: false }
     for f in files { s.files.insert(f.clone()); s.pages.insert(url_of(f), f.clone()) }
     s.assets.insert("images/a.png")
     s
@@ -200,4 +200,24 @@ test "a heading in a box of the home page starts no section" {
 test "boxes after code in a list are still boxes" {
     let p = page_of("start/a.md", "- ```sh\n  ls\n  ```\n\n::: tip\nHi\n:::\n", false)
     assert p.html.contains("<blockquote class=\"tip\">")
+}
+
+test "cards show the sign of the page they lead to" {
+    let site = site_of(["index.md", "start/a.md", "guides/b.md"])
+    site.signs.insert("guides/b.md", "<svg></svg>")
+    let p = render(Entry { section: "", title: "T", file: "start/a.md" }, "::: cards\n- [B](../guides/b.md) See [b](../guides/b.md).\n\n  More [b](../guides/b.md)\n- [X](https://x.test)\n:::\n\n[B](../guides/b.md)\n", site, false)
+    assert p.broken.is_empty()
+    assert p.html.contains("<div class=\"cards\">")
+    assert p.html.contains("<svg></svg><a class=\"card\" href=\"../guides/b.html\">B</a> See <a href=")
+    assert p.html.split("<svg>").len() == 2 && p.html.split("class=\"card\"").len() == 3
+    // Neither the text around the list nor the lists inside of a card make a card.
+    let q = render(Entry { section: "", title: "T", file: "start/a.md" }, "::: cards\nSee [b](../guides/b.md).\n\n- One\n\n  [B](../guides/b.md)\n  - [in](../guides/b.md)\n- Two\n  - [in](../guides/b.md)\n\nMore [b](../guides/b.md)\n:::\n", site, false)
+    assert q.html.contains("<p><svg></svg><a class=\"card\" href=\"../guides/b.html\">B</a></p>")
+    assert q.html.split("<svg>").len() == 2 && q.html.split("class=\"card\"").len() == 2
+}
+
+test "steps, and headings of two levels" {
+    let p = page_of("start/a.md", "# A\n\n## Two\n\n::: steps\n1. One\n\n   ### In\n2. Two\n:::\n\n#### Four\n", false)
+    assert p.html.contains("<div class=\"steps\">\n") && p.html.contains("<ol>")
+    assert p.headings.len() == 2 && p.headings[1].level == 3 && p.headings[1].text == "In"
 }

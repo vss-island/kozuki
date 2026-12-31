@@ -30,5 +30,4 @@ kozuki serve      # shows it while you write
 
 ## Not here yet
 
-- Colours of your own, beyond the themes
 - Fonts that are part of the site: they come from Google Fonts

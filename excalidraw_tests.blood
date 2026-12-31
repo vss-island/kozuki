@@ -7,7 +7,7 @@ priv fn scene(elements: str) -> str { "{\"type\":\"excalidraw\",\"elements\":[$e
 /// The page `start/a.md` with `text`, on a site that has the drawing `elements`.
 priv fn drawn_on(elements: str, text: str) -> Page {
     let site = Site {
-        files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new()
+        files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), signs: Map.new()
         blob: "", source: "docs", vitepress: false, tagline: false
     }
     site.files.insert("start/b.md")
