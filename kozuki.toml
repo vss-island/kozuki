@@ -5,7 +5,7 @@ theme = "obsidian"
 repo = "https://github.com/vss-island/kozuki"
 source = "docs"
 out = "site"
-base = "/kozuki/"
+address = "https://vsslog.dev/kozuki/"
 
 [[action]]
 label = "Build your first site"

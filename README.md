@@ -51,7 +51,8 @@ out = "site"                                             # this is the default
 logo = "images/symbol.svg"                               # an SVG inside the source folder
 symbol = "stone"                                         # what the picture of the home page shows; this is the default
 theme = "blood"                                          # the colours, or a file of your own; this is the default
-base = "/poneglyph/"                                     # where the site is on its server, for a 404 page
+address = "https://vsslog.dev/poneglyph/"               # where the site is, for search engines and link previews
+image = "images/preview.png"                             # a picture that chats show with a link
 anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
 [[action]]                                               # the buttons of the home page

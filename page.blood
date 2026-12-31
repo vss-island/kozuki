@@ -26,6 +26,10 @@ pub struct Page {
     pub top: str
     /// The first paragraph of a home page, which its picture carries.
     pub lead: str
+    /// The words of that paragraph.
+    pub lead_words: str
+    /// The Markdown that the page is made of.
+    pub source: str
     /// What stands between that paragraph and the first heading of a home page.
     pub intro: str
     pub html: str
@@ -36,6 +40,8 @@ pub struct Page {
     pub links: Vec<Link>
     /// Links to files outside of the docs, counted from the top of the repository.
     pub outside: Vec<Link>
+    /// Links that lead to the repository instead of the site: as they are written, and their address.
+    pub away: Vec<(str, str)>
     /// The words of the page, for the search.
     pub words: str
     /// The words of each drawing in the page, for the search.
@@ -201,6 +207,7 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
             let blob = if picture { kozuki.text.swap_end(site.blob, "/blob/HEAD", "/raw/HEAD") } else { site.blob.clone() }
             let href = "$blob/${kozuki.text.encode(at)}"
             href.push(tail)
+            p.away.push((dest.clone(), href.clone()))
             return href
         }
     }
@@ -492,7 +499,7 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
             inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, w.marks, mut o, ev) }
             w.card = o.card
             w.page.words.push("${o.words} ")
-            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; return }
+            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; w.page.lead_words = o.words; return }
             put_note(mut w, mut o)
             if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
             // A drawing that stands alone can be wider than text.
@@ -566,7 +573,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            sign_name: "", entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", drawn: [], broken: []
+            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], away: [], words: "", drawn: [], broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, cards: 0, around: 0, card: false, marks: ready.marks, starts: [], waiting: .None, used: Set.new()
     }
