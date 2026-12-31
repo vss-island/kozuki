@@ -16,6 +16,8 @@ pub struct Link {
 }
 
 pub struct Page {
+    /// Decides the sign of the page.
+    pub sign_name: str
     pub entry: Entry
     pub url: str
     /// The anchor of the first heading, which the theme shows above the page, or empty.
@@ -462,7 +464,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
+            sign_name: "", entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, notes: ready.notes, starts: [], waiting: .None, used: Set.new()
     }

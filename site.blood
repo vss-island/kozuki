@@ -28,8 +28,16 @@ pub struct File {
     pub text: str
 }
 
-/// The name that decides the sign of a page.
-priv fn sign_name(p: Page) -> str { kozuki.text.swap_end(p.entry.file, ".md", "").replace("/", "-") }
+/// The name that decides the sign of a page. When the sign it gives is in `taken`, another one is drawn. After 100
+/// draws, pages share one.
+priv fn sign_name(symbol: str, file: str, mut taken: Set<str>) -> str {
+    let name = kozuki.text.swap_end(file, ".md", "").replace("/", "-")
+    for i in 0..100 {
+        let drawn = if i == 0 { name.clone() } else { "$name $i" }
+        if taken.insert(std.text.join(kozuki.glyph.strokes(symbol, drawn), "|")) { return drawn }
+    }
+    name
+}
 
 /// Replaces each `{{KEY}}` of `template` once, from the start to the end, so that text of a page can't be taken for a key.
 pub fn fill(template: str, values: [(str, str)]) -> str {
@@ -75,12 +83,12 @@ priv fn next_links(c: Config, pages: Vec<Page>, at: u64) -> str {
     if at > 0 && pages[at - 1].url != "index.html" {
         let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at - 1].url))
         let title = kozuki.text.escape(pages[at - 1].entry.title)
-        out.push("<a href=\"$href\">${kozuki.glyph.svg(c.symbol, sign_name(pages[at - 1]))}<span><small>Previous</small>$title</span></a>")
+        out.push("<a href=\"$href\">${kozuki.glyph.svg(c.symbol, pages[at - 1].sign_name)}<span><small>Previous</small>$title</span></a>")
     }
     if at + 1 < pages.len() {
         let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at + 1].url))
         let title = kozuki.text.escape(pages[at + 1].entry.title)
-        out.push("<a class=\"n\" href=\"$href\"><span><small>Next</small>$title</span>${kozuki.glyph.svg(c.symbol, sign_name(pages[at + 1]))}</a>")
+        out.push("<a class=\"n\" href=\"$href\"><span><small>Next</small>$title</span>${kozuki.glyph.svg(c.symbol, pages[at + 1].sign_name)}</a>")
     }
     out
 }
@@ -147,7 +155,7 @@ priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
         ("SECTION", kozuki.text.escape(p.entry.section)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(p.entry.title)),
-        ("SIGN", kozuki.glyph.svg(c.symbol, sign_name(p))),
+        ("SIGN", kozuki.glyph.svg(c.symbol, p.sign_name)),
         ("HTML", p.html.clone()),
         ("SOURCE", source),
         ("NEXT", next.clone()),
@@ -206,7 +214,7 @@ pub fn search_index(c: Config, pages: Vec<Page>) -> str {
         for h in p.headings { headings.push(IndexHeading { id: h.id.clone(), text: h.text.clone() }) }
         out.push(IndexPage {
             url: kozuki.text.encode(p.url), title: p.entry.title.clone(), section: p.entry.section.clone()
-            sign: std.text.join(kozuki.glyph.strokes(c.symbol, sign_name(p)), "|"), headings, words: one_space(p.words)
+            sign: std.text.join(kozuki.glyph.strokes(c.symbol, p.sign_name), "|"), headings, words: one_space(p.words)
         })
     }
     std.json.encode(Index { pages: out })
@@ -307,10 +315,13 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         logo = read("$source/${c.logo}", c.logo)?
     }
     let pages: Vec<Page> = []
+    let taken: Set<str> = Set.new()
     for e in move list {
         let text = read("$source/${e.file}", "${c.source}/${e.file}")?
         let home = url_of(e.file) == "index.html"
-        pages.push(render(move e, text, site, home))
+        let page = render(move e, text, site, home)
+        if !home { page.sign_name = sign_name(c.symbol, page.entry.file, mut taken) }
+        pages.push(page)
     }
     let wrong = broken_links(pages)
     let there: Map<str, bool> = Map.new()
@@ -357,4 +368,12 @@ pub fn write(b: Built) needs { std.sys.Fs } fails { std.sys.IoError } {
 priv fn make_folder(out: str, path: str, mut made: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     let dir = kozuki.text.folder(path)
     if made.insert(dir.clone()) { std.sys.Fs.make_dir_all(if dir.is_empty() { out.clone() } else { "$out/$dir" })? }
+}
+
+test "pages whose names give the same sign get signs that differ" {
+    let taken: Set<str> = Set.new()
+    let names: Set<str> = Set.new()
+    for i in 0..200 { assert names.insert(sign_name("stone", "page-$i.md", mut taken)) }
+    assert taken.len() == 200
+    assert names.contains("page-0")
 }
