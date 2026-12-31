@@ -17,3 +17,31 @@ link to the finished page and checks that the heading exists.
 | `source` | The folder with the Markdown |
 
 </div>
+
+## Draw a diagram
+
+```mermaid
+flowchart LR
+    A[Markdown] --> B[Kozuki]
+    B --> C[Website]
+```
+
+## Show several ways
+
+::: code-group
+
+```sh [Build]
+kozuki build
+```
+
+```sh [Check]
+kozuki check
+```
+
+:::
+
+::: tip Before you publish
+`kozuki check` finds links that lead nowhere[^1].
+:::
+
+[^1]: Only those inside the docs and the repository. It opens no other websites.

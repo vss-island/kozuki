@@ -3,7 +3,16 @@ namespace kozuki.code
 
 pub struct Block {
     pub lang: str
+    /// The name between brackets after the language, as in `json [config.json]`, or empty.
+    pub name: str
     pub text: str
+}
+
+/// The name that a fence gives its block, or an empty text.
+pub fn name_of(info: str) -> str {
+    let open = info.find("[") ?? info.len()
+    let close = info.find_from("]", open) ?? info.len()
+    if close == info.len() { "" } else { info[open + 1..close].trim().clone() }
 }
 
 /// The first word of a fence, so that `sql,ignore` is `sql`.
@@ -88,27 +97,29 @@ pub fn paint(b: Block) -> str {
 
 /// A code block with its name and a button to copy it. `result` is what the code prints.
 pub fn figure(b: Block, result: Option<Block>) -> str {
-    let out = "<figure class=\"code\"><figcaption>${label(b.lang)}<button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\"><code>${paint(b)}</code></pre>"
+    let out = "<figure class=\"code\"><figcaption><span>${if b.name.is_empty() { label(b.lang) } else { kozuki.text.escape(b.name) }}</span><button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\"><code>${paint(b)}</code></pre>"
     if result is .Some(r) { out.push("<pre class=\"res\" tabindex=\"0\" aria-label=\"Result\"><code>${paint(r)}</code></pre>") }
     out.push("</figure>")
     out
 }
 
 /// True when `next` is what `b` prints, so both belong in one block.
-pub fn answers(b: Block, next: Block) -> bool { b.lang == "sql" && next.lang == "text" }
+pub fn answers(b: Block, next: Block) -> bool { b.lang == "sql" && next.lang == "text" && next.name.is_empty() }
 
 test "code is escaped and coloured" {
-    let h = paint(Block { lang: "sql", text: "SELECT 1 < 2;\n" })
+    let h = paint(Block { lang: "sql", name: "", text: "SELECT 1 < 2;\n" })
     assert h.contains("<i class=\"k\">SELECT</i>")
     assert h.contains("&lt;")
     assert !h.contains("\n")
 }
 
 test "errors stand out in results" {
-    assert paint(Block { lang: "text", text: "ERROR:  23505\n" }) == "<b class=\"err\">ERROR:  23505</b>"
+    assert paint(Block { lang: "text", name: "", text: "ERROR:  23505\n" }) == "<b class=\"err\">ERROR:  23505</b>"
 }
 
 test "the first word of a fence is its language" {
     assert lang_of("sql,ignore") == "sql"
     assert lang_of("") == "text"
+    assert name_of("json [~/.config.json]") == "~/.config.json"
+    assert name_of("sql") == ""
 }

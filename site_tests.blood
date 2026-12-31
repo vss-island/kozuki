@@ -91,3 +91,26 @@ test "a README can be the home page, but not next to an index" {
         assert problem("/r", "").contains("would both become index.html")
     }
 }
+
+test "a link to a file outside the docs needs that file" {
+    provide { std.sys.MemFs } {
+        small_site("# A\n\n[x](../../src/main.rs)\n")?
+        assert problem("/p", "").contains("main.rs")
+        put("/p/src/main.rs", "")?
+        assert problem("/p", "") == ""
+    }
+}
+
+test "old addresses and missing ones lead somewhere" {
+    provide { std.sys.MemFs } {
+        small_site("# A\n")?
+        put("/p/kozuki.toml", "title = 'O'\nbase = '/ohara/'\n[redirect]\n'old/x.html' = 'start/a.md'\n")?
+        write(build("/p")?)?
+        assert std.sys.Fs.read_text("/p/site/old/x.html")?.contains("url=../start/a.html")
+        let gone = std.sys.Fs.read_text("/p/site/404.html")?
+        assert gone.contains("<base href=\"/ohara/\">")
+        assert gone.contains("href=\"start/a.html\"")
+        put("/p/kozuki.toml", "title = 'O'\n[redirect]\n'old.html' = 'gone.md'\n")?
+        assert problem("/p", "").contains("gone.md")
+    }
+}

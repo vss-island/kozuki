@@ -68,6 +68,30 @@ document.querySelectorAll('.filterable').forEach((box, i) => {
   };
 });
 
+/* Blocks of code that say the same in several ways, as tabs. Without this they stand below each other. */
+document.querySelectorAll('.tabs').forEach((box, i) => {
+  const all = [...box.querySelectorAll(':scope>figure')];
+  if (all.length < 2) return;
+  const list = document.createElement('div');
+  list.setAttribute('role', 'tablist');
+  const pick = (n, focus) => all.forEach((f, j) => {
+    f.hidden = j !== n;
+    tabs[j].setAttribute('aria-selected', j === n);
+    tabs[j].tabIndex = j === n ? 0 : -1;
+    if (focus && j === n) tabs[j].focus();
+  });
+  const tabs = all.map((f, j) => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'tab'; t.id = `k-tab-${i}-${j}`; t.textContent = f.querySelector('figcaption>span').textContent;
+    t.setAttribute('role', 'tab');
+    f.setAttribute('role', 'tabpanel'); f.setAttribute('aria-labelledby', t.id);
+    t.onclick = () => pick(j);
+    t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); pick((j + d + all.length) % all.length, true) } };
+    return t;
+  });
+  list.append(...tabs); box.prepend(list); box.classList.add('on'); pick(0);
+});
+
 /* Search. The index is loaded when the box opens for the first time. */
 let index, wait, at = 0;
 const dlg = $('k-dlg'), q = $('k-q'), hits = $('k-hits');

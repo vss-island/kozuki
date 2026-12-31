@@ -104,6 +104,13 @@ priv fn about(words: str) -> str {
     kozuki.text.escape(out)
 }
 
+/// A number that decides which signs the stone of a project has.
+priv fn seed(title: str) -> u64 {
+    let n: u64 = 7
+    for i in 0..title.len() { n = (n * 31 + title.byte(i).to_u64()) % 89 }
+    n
+}
+
 /// The anchor that the title of a page carries.
 priv fn top(p: Page) -> str { if p.top.is_empty() { "" } else { " id=\"${p.top}\"" } }
 
@@ -121,6 +128,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
         ("NAV", nav(pages, p)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
+        ("SEED", "${seed(c.title)}"),
         ("LEAD", lead),
         ("ACTIONS", actions),
         ("START", if p.intro.is_empty() { "" } else { "<div class=\"start\">${p.intro}</div>\n" }),
@@ -129,8 +137,9 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
     ])
 }
 
-priv fn page_main(pages: Vec<Page>, at: u64) -> str {
-    let p: view Page = pages[at]
+priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
+    let source = if c.repo.is_empty() || p.url == "404.html" { "" }
+        else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/HEAD/${kozuki.text.encode(std.path.normalize("${c.source}/${p.entry.file}"))}\">This page on GitHub</a></p>" }
     fill(kozuki.theme.PAGE, [
         ("NAV", nav(pages, p)),
         ("SECTION", kozuki.text.escape(p.entry.section)),
@@ -138,7 +147,8 @@ priv fn page_main(pages: Vec<Page>, at: u64) -> str {
         ("NAME", kozuki.text.escape(p.entry.title)),
         ("SIGN", kozuki.glyph.svg(sign_name(p))),
         ("HTML", p.html.clone()),
-        ("NEXT", next_links(pages, at)),
+        ("SOURCE", source),
+        ("NEXT", next.clone()),
         ("TOC", toc(p)),
     ])
 }
@@ -146,11 +156,23 @@ priv fn page_main(pages: Vec<Page>, at: u64) -> str {
 /// The page at `at` as a whole HTML document. `logo` is the source of an SVG, or empty.
 pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
     let p: view Page = pages[at]
+    wrap(c, p, logo, if p.url == "index.html" { home_main(c, pages, at) } else { page_main(c, pages, p, next_links(pages, at)) })
+}
+
+/// The page that a server shows for an address that doesn't exist, whatever folder it is in.
+priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), blob: "", source: "", vitepress: false, tagline: false }
+    let p = render(Entry { section: "", title: "Page not found", file: "404.md" }, "There is no page at this address. It may have moved, so look for it in the list of pages, or search for it.\n", site, false)
+    wrap(c, p, logo, page_main(c, pages, p, ""))
+}
+
+priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let home = p.url == "index.html"
     let root = kozuki.text.to_root(p.url)
     let name = kozuki.text.escape(c.title)
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
+        ("BASE", if p.url == "404.html" { "<base href=\"${kozuki.text.escape(c.base)}\">\n" } else { "" }),
         ("ROOT", root.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
@@ -158,7 +180,7 @@ pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
         ("LOGO", logo.clone()),
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
-        ("MAIN", if home { home_main(c, pages, at) } else { page_main(pages, at) }),
+        ("MAIN", main.clone()),
         ("SCRIPT", if home { "<script src=\"kozuki/stone.js\"></script>\n" } else { "" }),
     ])
 }
@@ -185,13 +207,14 @@ pub fn search_index(pages: Vec<Page>) -> str {
     std.json.encode(Index { parts, pages: out })
 }
 
-/// Every file that isn't Markdown under `dir`, counted from `top`.
-priv fn find_assets(top: str, dir: str, mut out: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+/// Everything under `dir`, counted from `top`: files to copy in `out`, folders and Markdown in `others`.
+priv fn find_assets(top: str, dir: str, mut out: Set<str>, mut others: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
     for e in std.sys.Fs.list(if dir.is_empty() { top.clone() } else { "$top/$dir" })? {
         if e.name.starts_with(".") { continue }
         let path = if dir.is_empty() { e.name.clone() } else { "$dir/${e.name}" }
-        if e.kind is .Dir { find_assets(top, path, mut out)? }
-        else if e.kind is .File && !e.name.ends_with(".md") { let _ = out.insert(path) }
+        if e.kind is .Dir { find_assets(top, path, mut out, mut others)?; let _ = others.insert(path) }
+        else if e.kind is .File && e.name.ends_with(".md") { let _ = others.insert(path) }
+        else if e.kind is .File { let _ = out.insert(path) }
     }
 }
 
@@ -238,11 +261,13 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
     }
     let list = entries(read("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
     let site = Site {
-        files: Set.new(), pages: Map.new(), assets: Set.new()
+        files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new()
         blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
         source: c.source.clone()
+        vitepress: c.vitepress
+        tagline: !c.tagline.is_empty()
     }
-    find_assets(source, "", mut site.assets)?
+    find_assets(source, "", mut site.assets, mut site.others)?
     for e in list {
         let url = url_of(e.file)
         if site.pages.lookup(url) is .Some(other) { fail Problem { message: "${e.file} and $other would both become $url. Keep one of them" } }
@@ -265,6 +290,13 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         pages.push(render(move e, text, site, home))
     }
     let wrong = broken_links(pages)
+    let there: Map<str, bool> = Map.new()
+    for p in pages {
+        for l in p.outside {
+            if there.lookup(l.to) is .None { there.insert(l.to.clone(), std.sys.Fs.exists(std.path.join(dir, l.to))?) }
+            if !(there.lookup(l.to) ?? false) { wrong.push("${p.entry.file}: \"${l.written}\" leads to nothing") }
+        }
+    }
     if !wrong.is_empty() { fail Problem { message: std.text.join(wrong, "\n") } }
     let files: Vec<File> = [
         File { path: "kozuki/kozuki.css", text: kozuki.theme.CSS }
@@ -273,6 +305,14 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         File { path: "search.json", text: search_index(pages) }
     ]
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
+    if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(c, pages, logo) }) }
+    for r in c.redirects {
+        if !site.files.contains(r.page) { fail Problem { message: "kozuki.toml: the redirect of ${r.from} leads to ${r.page}, which isn't in SUMMARY.md" } }
+        if !r.from.ends_with(".html") || r.from.starts_with("/") || r.from.contains("..") { fail Problem { message: "kozuki.toml: the redirect of ${r.from} has to be an address such as old/page.html" } }
+        for f in files { if f.path == r.from { fail Problem { message: "kozuki.toml: ${r.from} is a page, so it can't be a redirect" } } }
+        let href = kozuki.text.escape(kozuki.text.link_between(r.from, url_of(r.page)))
+        files.push(File { path: r.from.clone(), text: "<!DOCTYPE html>\n<meta charset=\"utf-8\">\n<title>This page has moved</title>\n<link rel=\"canonical\" href=\"$href\">\n<meta http-equiv=\"refresh\" content=\"0; url=$href\">\n<a href=\"$href\">This page has moved</a>\n" })
+    }
     for f in files {
         if site.assets.contains(f.path) { fail Problem { message: "${c.source}/${f.path} has the name of a file that Kozuki writes. Rename it or delete it" } }
     }

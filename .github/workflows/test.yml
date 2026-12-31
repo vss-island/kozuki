@@ -22,3 +22,14 @@ jobs:
       - run: blood build -o kozuki
       - name: Build the example
         run: ./kozuki build example
+  action:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: docs
+        with:
+          directory: example
+      - run: test -f "$SITE/index.html"
+        env:
+          SITE: ${{ steps.docs.outputs.path }}

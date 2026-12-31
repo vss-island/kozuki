@@ -13,6 +13,12 @@ pub struct Action {
     pub page: str
 }
 
+/// An old address that leads to a page.
+pub struct Redirect {
+    pub from: str
+    pub page: str
+}
+
 pub struct Config {
     pub title: str
     pub tagline: str
@@ -24,6 +30,11 @@ pub struct Config {
     /// An SVG inside the source folder, or empty.
     pub logo: str
     pub actions: Vec<Action>
+    /// The folder of the site on its server, such as `/poneglyph/`, or empty. Only the page for missing addresses needs it.
+    pub base: str
+    /// Whether anchors are made the way VitePress makes them.
+    pub vitepress: bool
+    pub redirects: Vec<Redirect>
 }
 
 pub fn Config.parse(text: str) -> Config fails { Problem } {
@@ -32,10 +43,11 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     }
     if doc is .Table(entries) {
         for e in entries {
-            let known = ["title", "tagline", "repo", "source", "out", "logo", "action"]
+            let known = ["title", "tagline", "repo", "source", "out", "logo", "base", "anchors", "action", "redirect"]
             let ok = false
             for k in known { if k == e.key { ok = true } }
             if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
+            else if e.key == "redirect" { if !(e.value is .Table { .. }) { fail Problem { message: "kozuki.toml: write old addresses under [redirect]" } } }
             else if ok && doc.get_str(e.key) is .None { fail Problem { message: "kozuki.toml: ${e.key} has to be a text in quotes" } }
             if !ok { fail Problem { message: "kozuki.toml: there is no setting called \"${e.key}\"" } }
         }
@@ -48,6 +60,17 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         if label.is_empty() || page.is_empty() { fail Problem { message: "kozuki.toml: every [[action]] needs a label and a page" } }
         actions.push(Action { label, page })
     }
+    let base = doc.get_str("base") ?? ""
+    if !base.is_empty() && !(base.starts_with("/") && base.ends_with("/")) { fail Problem { message: "kozuki.toml: base has to start and end with a slash" } }
+    let anchors = doc.get_str("anchors") ?? "mdbook"
+    if anchors != "mdbook" && anchors != "vitepress" { fail Problem { message: "kozuki.toml: anchors can be \"mdbook\" or \"vitepress\"" } }
+    let redirects: Vec<Redirect> = []
+    if doc.get("redirect") is .Some(.Table(entries)) {
+        for e in entries {
+            if e.value is .Str { v } { redirects.push(Redirect { from: e.key.clone(), page: v.clone() }) }
+            else { fail Problem { message: "kozuki.toml: the redirect of ${e.key} needs a page in quotes" } }
+        }
+    }
     Config {
         title
         tagline: doc.get_str("tagline") ?? ""
@@ -56,6 +79,9 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         out: doc.get_str("out") ?? "site"
         logo: doc.get_str("logo") ?? ""
         actions
+        base
+        vitepress: anchors == "vitepress"
+        redirects
     }
 }
 
