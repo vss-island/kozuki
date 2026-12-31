@@ -6,10 +6,11 @@ priv fn with_history(p: str) needs { std.sys.Fs, std.sys.Process } fails { Probl
     let steps: Vec<Vec<str>> = [["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "one"], ["tag", "v1"]]
     std.sys.Fs.make_dir_all("$p/docs/start")?
     std.sys.write_text("$p/kozuki.toml", "title = 'O'\n")?
-    std.sys.write_text("$p/docs/SUMMARY.md", "# S\n\n[Home](index.md)\n\n- [A](start/a.md)\n- [Gone](gone.md)\n")?
+    std.sys.write_text("$p/docs/SUMMARY.md", "# S\n\n[Home](index.md)\n\n- [A](start/a.md)\n- [Gone](gone.md)\n- [Lost](lost.md)\n")?
     std.sys.write_text("$p/docs/index.md", "# O\n\nOne.\n")?
     std.sys.write_text("$p/docs/start/a.md", "# A\n\nOld words. [No](no.md) [Code](../../a.rs) ![P](../../p.png) $$\\foo$$\n\n<<< ../../a.rs\n")?
-    std.sys.write_text("$p/docs/gone.md", "# Gone\n\nIt was here.\n")?
+    std.sys.write_text("$p/docs/gone.md", "# Gone\n\nIt was here. ![Box](box.excalidraw)\n")?
+    std.sys.write_text("$p/docs/box.excalidraw", scene("{\"type\":\"rectangle\",\"id\":\"a\",\"x\":0,\"y\":0,\"width\":40,\"height\":20,\"strokeColor\":\"#1e1e1e\"}"))?
     std.sys.write_text("$p/docs/x.txt", "old")?
     std.sys.write_text("$p/a.rs", "fn old() {}\n")?
     std.sys.write_text("$p/p.png", "")?
@@ -21,6 +22,7 @@ priv fn with_history(p: str) needs { std.sys.Fs, std.sys.Process } fails { Probl
     std.sys.write_text("$p/kozuki.toml", "title = 'O'\nrepo = 'https://github.com/o/o'\naddress = 'https://x.test/o/'\nversion = '2'\n[versions]\n'1' = 'v1'\n")?
     std.sys.write_text("$p/docs/SUMMARY.md", "# S\n\n[Home](index.md)\n\n- [A](start/a.md)\n- [New](new.md)\n")?
     std.sys.write_text("$p/docs/start/a.md", "# A\n\nNew words.\n")?
+    std.sys.Fs.remove("$p/docs/box.excalidraw")?
     std.sys.write_text("$p/docs/new.md", "# New\n")?
     std.sys.write_text("$p/a.rs", "fn new() {}\n")?
 }
@@ -45,7 +47,7 @@ test "older versions come out of Git" {
         assert old.contains("Old words.") && old.contains("fn") && old.contains("old")
         assert text_of(b, "start/a.html").contains("New words.")
         // Mistakes in it are said, and shown as they were written.
-        assert b.notes.len() == 1 && b.notes[0].contains("Version 1") && b.notes[0].contains("no.md") && old.contains("<code>$$\\foo$$</code>")
+        assert b.notes.len() == 1 && b.notes[0].contains("Version 1") && b.notes[0].contains("no.md") && b.notes[0].contains("lost.md") && old.contains("<code>$$\\foo$$</code>")
         // It shares the files of the theme, and has its own search.
         assert old.contains("href=\"../../kozuki/kozuki.css") && old.contains("data-root=\"../\"")
         assert text_of(b, "1/search.json").contains("Gone") && !text_of(b, "search.json").contains("Gone")
@@ -58,6 +60,8 @@ test "older versions come out of Git" {
         assert text_of(b, "new.html").contains("<a href=\"1/index.html\">1</a>")
         assert text_of(b, "1/gone.html").contains("<a href=\"../index.html\">Go to 2</a>")
         assert text_of(b, "404.html").contains("<a href=\"/o/1/index.html\">1</a>")
+        // A drawing that only it has is drawn, with the font for it.
+        assert text_of(b, "1/gone.html").contains("class=\"drawing\"") && !text_of(b, "kozuki/excalifont.woff2").is_empty()
         // Search engines get the newest one.
         assert old.contains("rel=\"canonical\" href=\"https://x.test/o/start/a.html\"")
         assert text_of(b, "1/gone.html").contains("rel=\"canonical\" href=\"https://x.test/o/1/gone.html\"")
@@ -70,8 +74,19 @@ test "older versions come out of Git" {
         assert mistake(p).contains("same folder as 1/y.txt")
         std.sys.write_text("$p/kozuki.toml", "title = 'O'\nversion = '2'\n[versions]\n'1' = '--output=x'\n")?
         assert mistake(p).contains("no tag, branch or commit")
+        std.sys.write_text("$p/kozuki.toml", "title = 'O'\nversion = '2'\n[versions]\n'search.json' = 'v1'\n")?
+        assert mistake(p).contains("same folder as search.json")
+        for e in std.sys.Fs.list(kozuki.own.cache()?)? { assert !e.name.contains(commit_of(p, "v1")?[0..12]) || e.name.starts_with("version-") }
+        std.sys.write_text("$p/.git/HEAD", "")?
+        assert mistake(p).contains("Git can't read this repository")
+        std.sys.write_text("$p/.git/HEAD", "ref: refs/heads/main\n")?
         let commit = said(p, ["git", "rev-parse", "v1"])? ?? "none"
         std.sys.Fs.remove_tree("${kozuki.own.cache()?}/version-$commit")?
         std.sys.Fs.remove_tree(p)?
     }
+}
+
+test "links to the repository need a name for the version" {
+    assert ref_of("v1.0", "c") == "v1.0" && ref_of("docs/old", "c") == "docs/old"
+    assert ref_of("HEAD~1", "c") == "c" && ref_of("main@{1}", "c") == "c"
 }

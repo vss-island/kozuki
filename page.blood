@@ -44,6 +44,8 @@ pub struct Page {
     pub away: Vec<(str, str)>
     /// The words of the page, for the search.
     pub words: str
+    /// The words of each drawing in the page, for the search.
+    pub drawn: Vec<str>
     pub broken: Vec<str>
 }
 
@@ -55,6 +57,8 @@ pub struct Site {
     pub pages: Map<str, str>
     /// Other files of the source folder, such as pictures. They are copied as they are.
     pub assets: Set<str>
+    /// The sources of those that are drawings of Excalidraw.
+    pub drawings: Map<str, str>
     /// Everything else that is there: Markdown that isn't a page, and folders. It is shown in the repository.
     pub others: Set<str>
     /// The address that files outside the docs have, without a slash at the end, or empty.
@@ -98,6 +102,10 @@ priv struct Inline {
     priv words: str
     /// How many pictures are open. Their descriptions can hold other pictures.
     priv images: u64
+    /// The drawing whose description is being read, and where that starts in the HTML.
+    priv drawing: Option<(str, u64)>
+    /// Whether a link is open.
+    priv linked: bool
     /// Whether the first link leads the whole card, and gets the sign of its page.
     priv card: bool
 }
@@ -153,12 +161,24 @@ priv fn page_at(site: Site, file: str) -> str {
     ""
 }
 
+/// The file that a link to `path` on the page `p` means, counted from the source folder.
+priv fn file_at(p: Page, path: str) -> str {
+    let base = if path.starts_with("/") { "" } else { kozuki.text.folder(p.entry.file) }
+    std.path.normalize(std.path.join(base, if path.starts_with("/") { path[1..path.len()].clone() } else { path.clone() }))
+}
+
+/// The path in `dest`, without what follows a question mark or a hash.
+priv fn path_of(dest: str) -> str {
+    let hash = dest.find("#") ?? dest.len()
+    kozuki.text.decode(dest[0..dest[0..hash].find("?") ?? hash].clone())
+}
+
 /// The address that `dest` has on the site. A link to another page is noted, so that it can be checked.
 priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> str {
     if has_scheme(dest) { return dest.clone() }
     let hash = dest.find("#") ?? dest.len()
     let query = dest[0..hash].find("?") ?? hash
-    let path = kozuki.text.decode(dest[0..query].clone())
+    let path = path_of(dest)
     // What stands after the path stays as it is written.
     let tail = dest[query..dest.len()].clone()
     let anchor = if hash < dest.len() { kozuki.text.decode(dest[hash + 1..dest.len()].clone()) } else { "" }
@@ -166,8 +186,7 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
         p.links.push(Link { to: p.entry.file.clone(), anchor, written: dest.clone() })
         return dest.clone()
     }
-    let base = if path.starts_with("/") { "" } else { kozuki.text.folder(p.entry.file) }
-    let file = std.path.normalize(std.path.join(base, if path.starts_with("/") { path[1..path.len()].clone() } else { path.clone() }))
+    let file = file_at(p, path)
     let page = page_at(site, file)
     if !page.is_empty() {
         let href = kozuki.text.link_between(p.url, url_of(page))
@@ -198,6 +217,37 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
     dest.clone()
 }
 
+/// Puts the drawing `file` in the page. `about` is its description, as HTML.
+priv fn put_drawing(mut p: Page, site: Site, mut o: Inline, file: str, about: str) {
+    match kozuki.excalidraw.read(site.drawings.lookup(file) ?? "") {
+        .Err(why) => {
+            p.broken.push("${p.entry.file}: $file can't be drawn: $why")
+            o.html.push(kozuki.text.escape(about))
+        },
+        .Ok(read) => {
+            let scene = read.clone()
+            for i in 0..scene.items.len() {
+                let link = scene.items[i].link.clone()
+                if link.is_empty() || o.linked { continue }
+                let scheme = std.text.lower(link)
+                if has_scheme(link) && !scheme.starts_with("https:") && !scheme.starts_with("http:") && !scheme.starts_with("mailto:") {
+                    p.broken.push("${p.entry.file}: the link \"$link\" in $file has to start with https:, http: or mailto:, or lead to a file")
+                    continue
+                }
+                // The Markdown doesn't have this link, so a mistake in it has to say where it is.
+                let (links, broken) = (p.links.len(), p.broken.len())
+                scene.items[i].link = resolve(mut p, site, link)
+                if p.links.len() > links { p.links[links].written = "$link in $file" }
+                if p.broken.len() > broken { p.broken[broken] = "${p.entry.file}: the link \"$link\" in $file leads to nothing" }
+            }
+            // The same drawing can be in a page twice, so its name isn't enough.
+            let id = "drawing-${std.hash.xxh64(std.bytes.of_str(file), 1)}-${p.drawn.len()}"
+            p.drawn.push(scene.words())
+            o.html.push("<span class=\"drawing\" tabindex=\"0\">${scene.svg(id, about, !o.linked)}</span>")
+        },
+    }
+}
+
 /// The source of the formula that the mark `html` stands for, or an empty text.
 priv fn formula_of(html: str, marks: Marks) -> str {
     let written = if html.starts_with("<sub k") { unmark(html, marks) } else { "" }
@@ -217,7 +267,14 @@ priv fn put_inline(mut p: Page, site: Site, marks: Marks, mut o: Inline, ev: md.
             .Image { .. } => o.images += 1,
             .EndImage => {
                 o.images -= 1
-                if o.images == 0 { o.html.push("\">") }
+                if o.images == 0 {
+                    let drawing = std.mem.take(mut o.drawing)
+                    if drawing is .Some((file, from)) {
+                        let about = o.html[from..o.html.len()].clone()
+                        o.html = o.html[0..from].clone()
+                        put_drawing(mut p, site, mut o, file, about)
+                    } else { o.html.push("\">") }
+                }
             },
             .Html { text } => o.html.push(kozuki.text.escape(formula_of(std.text.from_utf8_slice(text) ?? "", marks))),
             _ => (),
@@ -261,11 +318,17 @@ priv fn put_inline(mut p: Page, site: Site, marks: Marks, mut o: Inline, ev: md.
             o.card = false
             if title is .Some(t) { o.html.push(" title=\"${kozuki.text.escape(std.text.from_utf8_slice(t) ?? "")}\"") }
             o.html.push(">")
+            o.linked = true
         },
-        .EndLink => o.html.push("</a>"),
+        .EndLink => { o.html.push("</a>"); o.linked = false },
         .Image { dest, .. } => {
-            let src = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? "", true))
+            let to = std.text.from_utf8_slice(dest) ?? ""
+            let known = p.broken.len()
+            let src = kozuki.text.escape(resolve(mut p, site, to, true))
             o.images = 1
+            let file = if has_scheme(to) { "" } else { file_at(p, path_of(to)) }
+            if site.drawings.contains(file) { o.drawing = .Some((file, o.html.len())); return }
+            if std.text.lower(file).ends_with(".excalidraw") && p.broken.len() == known { p.broken.push("${p.entry.file}: \"$to\" can't be drawn, as it isn't in the folder of the docs") }
             o.html.push("<img loading=\"lazy\" src=\"$src\" alt=\"")
         },
         .EndImage => (),
@@ -295,7 +358,7 @@ priv fn own_anchor(heading: str) -> (u64, str) {
 priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inlines: md.Inlines) {
     let (end, own) = own_anchor((std.text.from_utf8_slice(source) ?? "").trim().clone())
     let text = if own.is_empty() { source } else { source[0..end] }
-    let o = Inline { html: "", words: "", images: 0, card: w.card }
+    let o = Inline { html: "", words: "", images: 0, drawing: .None, linked: false, card: w.card }
     inlines.parse(text) { ev => put_inline(mut w.page, site, w.marks, mut o, ev) }
     w.card = o.card
     let name = if !own.is_empty() { own } else if site.vitepress { kozuki.text.vitepress_anchor(o.words) } else { kozuki.text.anchor(o.words) }
@@ -347,7 +410,7 @@ priv fn align_of(a: md.Align) -> str {
 }
 
 priv fn put_cell(mut w: Writer, site: Site, tag: str, class: str, cell: [u8], mut inlines: md.Inlines) {
-    let o = Inline { html: "", words: "", images: 0, card: false }
+    let o = Inline { html: "", words: "", images: 0, drawing: .None, linked: false, card: false }
     inlines.parse_cell(cell) { ev => put_inline(mut w.page, site, w.marks, mut o, ev) }
     w.page.html.push("<$tag$class>${o.html}</$tag>")
     w.page.words.push("${o.words} ")
@@ -443,13 +506,15 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
         },
         .Heading { level, text: span } => put_heading(mut w, site, level, span.slice(text), mut inlines),
         .Para { text: span, .. } => {
-            let o = Inline { html: "", words: "", images: 0, card: w.card }
+            let o = Inline { html: "", words: "", images: 0, drawing: .None, linked: false, card: w.card }
             inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, w.marks, mut o, ev) }
             w.card = o.card
             w.page.words.push("${o.words} ")
             if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; w.page.lead_words = o.words; return }
             put_note(mut w, mut o)
             if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
+            // A drawing that stands alone can be wider than text.
+            else if o.html.starts_with("<span class=\"drawing\"") && (o.html.find("</span>") ?? 0) == o.html.len() - 7 { w.page.html.push("${o.html}\n") }
             else if !o.html.is_empty() { w.page.html.push("<p>${o.html}</p>\n") }
         },
         .Rule => w.page.html.push("<hr>\n"),
@@ -519,7 +584,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], away: [], words: "", broken: []
+            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], away: [], words: "", drawn: [], broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, cards: 0, around: 0, card: false, marks: ready.marks, starts: [], waiting: .None, used: Set.new()
     }

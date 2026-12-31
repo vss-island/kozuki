@@ -26,6 +26,10 @@ flowchart LR
     B --> C[Website]
 ```
 
+## Show a drawing
+
+![Pages and drawings go into Kozuki, which builds your website](../images/drawing.excalidraw)
+
 ## Show several ways
 
 ::: code-group

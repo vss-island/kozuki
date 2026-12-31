@@ -117,6 +117,14 @@ code:has(>:is(.plus,.minus)) .l{position:relative;padding-left:35px}
 .diagram{margin:28px 0;padding:20px;background:var(--code);border-radius:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
 .diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:max(min(620px,100%),calc(var(--w)*.8px))}
 @media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
+@font-face{font-family:Excalifont;src:url(excalifont.woff2) format("woff2");font-display:swap}
+.drawing{display:block;margin:28px 0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow-x:auto;scrollbar-width:thin}
+.drawing>svg{display:block;font-weight:400;font-style:normal;font-stretch:normal;letter-spacing:normal;margin:auto;max-width:100%;height:auto;min-width:calc(var(--w)*.6px);overflow:visible}.drawing text{white-space:pre}
+/* Drawings are made for a light page. On a dark one they change as they do in Excalidraw, and photos in them stay. */
+@media screen{:root[data-theme=dark] .drawing>svg{filter:invert(93%) hue-rotate(180deg)}
+:root[data-theme=dark] .drawing image:not([href^="data:image/svg"]){filter:invert(1) hue-rotate(180deg)}}
+@media screen and (prefers-color-scheme:dark){:root:not([data-theme]) .drawing>svg{filter:invert(93%) hue-rotate(180deg)}
+:root:not([data-theme]) .drawing image:not([href^="data:image/svg"]){filter:invert(1) hue-rotate(180deg)}}
 .tabs>[role=tablist]{display:flex;overflow-x:auto;gap:4px;margin-top:24px;scrollbar-width:thin}
 .tab{border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--soft);white-space:nowrap;font-size:15px}
 .tab[aria-selected=true]{background:var(--code);color:var(--pale)}
@@ -215,10 +223,11 @@ body{font-size:11pt}
 #k-bands h2{margin:0 0 14px}
 #k-hero>div{padding:0;width:auto}#k-hero p{text-shadow:none}#k-cap .glyph{display:none}
 .start,#k-bands section:nth-child(n){background:none;color:#000;padding:0 0 20px}#k-bands section:nth-child(n) :is(a,th,.body){color:#000}
-h1,h2,h3,h4,figcaption{break-after:avoid}figure,tr,blockquote,.cards li,img{break-inside:avoid}
+h1,h2,h3,h4,figcaption{break-after:avoid}figure,tr,blockquote,.cards li,img,.drawing{break-inside:avoid}
 .code,.res,.start .code{background:#fff;color:#000;border:1px solid #999}.code *{color:#000!important}.code figcaption{padding-block:8px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere}pre code:has(>.l){width:auto}.dim .l:not(.focus){opacity:1}
 .diagram,.l:not(#k),.steps>ol>li:before{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.drawing{overflow:visible}.drawing>svg{min-width:0}
 .tabs .code[hidden]{display:block!important;margin-top:16px}.tabs.on figcaption>span{visibility:visible}
 details::details-content{display:block;content-visibility:visible;block-size:auto}
 main :is(p,li,td,th) a[href^=http]:after,.cards a.card[href^=http]:after{content:" (" attr(href) ")";font-size:.85em;overflow-wrap:anywhere}.cards a.card:after{position:static}}

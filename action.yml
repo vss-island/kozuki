@@ -49,10 +49,11 @@ runs:
       run: |
         # Older versions of the docs come from tags and branches, which a checkout leaves out.
         cd "$DIRECTORY"
-        if grep -Eq '^[[:space:]]*\[versions\]' kozuki.toml; then
+        if grep -Eq '^[[:space:]]*(\[[[:space:]]*versions[[:space:]]*\]|versions[[:space:]]*[.=])' kozuki.toml; then
           depth=()
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then depth=(--depth 1); fi
-          git fetch --quiet "${depth[@]}" --tags origin '+refs/heads/*:refs/remotes/origin/*'
+          # A checkout of a tag keeps it as a plain commit, which only --force replaces.
+          git fetch --quiet --force "${depth[@]}" --tags origin '+refs/heads/*:refs/remotes/origin/*'
         fi
     - id: build
       shell: bash

@@ -157,7 +157,7 @@ test "a long text is cut after a sentence or a word" {
 }
 
 test "links in a copy lead somewhere" {
-    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), signs: Map.new(), blob: "https://h.test/r/blob/HEAD", source: "docs", vitepress: false, tagline: false }
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), signs: Map.new(), blob: "https://h.test/r/blob/HEAD", source: "docs", vitepress: false, tagline: false }
     let p = render(Entry { section: "", title: "A", file: "a.md" }, "[x](../x.rs) [y](../x.rs#L2 \"t\") [r]\n\n[r]: ../y.rs\n\n```\n[x](../x.rs)\n```\n", site, false)
     assert copy_of(p) == "[x](https://h.test/r/blob/HEAD/x.rs) [y](https://h.test/r/blob/HEAD/x.rs#L2 \"t\") [r]\n\n[r]: https://h.test/r/blob/HEAD/y.rs\n\n```\n[x](../x.rs)\n```\n"
 }

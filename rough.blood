@@ -1,0 +1,454 @@
+/// Lines that look drawn by hand. This follows Rough.js and the libraries it uses step by step, and also draws the same
+/// random numbers, so a drawing looks as it does in Excalidraw. The notices are in `theme/license.txt`.
+namespace kozuki.rough
+
+@derive(Copy, Eq)
+pub struct P {
+    pub x: f64
+    pub y: f64
+}
+
+@derive(Copy)
+pub enum Op {
+    Move(P)
+    Line(P)
+    Curve(P, P, P)
+}
+
+@derive(Copy)
+pub enum Kind {
+    Stroke
+    /// An area with one colour.
+    Solid
+    /// An area full of lines.
+    Lines
+}
+
+pub struct Part {
+    pub kind: Kind
+    pub ops: Vec<Op>
+}
+
+/// How something is drawn, together with the state of its random numbers.
+pub struct Pen {
+    pub seed: u64
+    pub roughness: f64
+    pub width: f64
+    /// Whether every line is drawn a second time.
+    pub twice: bool
+    /// Whether lines end exactly where they should.
+    pub exact: bool
+    /// `solid`, `hachure`, `cross-hatch` or `zigzag`, or empty without a fill.
+    pub fill: str
+    pub fitting: f64
+    priv state: u64
+}
+
+/// How far a line can be off, before the roughness.
+priv const OFFSET: f64 = 2.0
+
+pub fn p(x: f64, y: f64) -> P { P { x, y } }
+
+pub fn Pen.new(seed: u64, roughness: f64, width: f64, fill: str) -> Pen {
+    // The numbers of Rough.js have 32 bits, and with 0 it takes others every time.
+    let n = seed % 4294967296
+    let start = if n == 0 { 1u64 } else { n }
+    Pen { seed: start, roughness, width, twice: true, exact: false, fill: fill.clone(), fitting: 0.95, state: start }
+}
+
+priv fn random(mut o: Pen) -> f64 {
+    o.state = (o.state * 48271) % 4294967296
+    (o.state % 2147483648).to_f64() / 2147483648.0
+}
+
+priv fn between(mut o: Pen, low: f64, high: f64, gain: f64 = 1.0) -> f64 {
+    let r = random(mut o)
+    o.roughness * gain * (r * (high - low) + low)
+}
+
+/// Up to `x` in either direction.
+priv fn off(mut o: Pen, x: f64, gain: f64 = 1.0) -> f64 { between(mut o, -x, x, gain) }
+
+priv fn near(mut o: Pen, at: P, x: f64, gain: f64 = 1.0) -> P {
+    let dx = off(mut o, x, gain)
+    let dy = off(mut o, x, gain)
+    p(at.x + dx, at.y + dy)
+}
+
+priv fn stroke(mut o: Pen, a: P, b: P, again: bool, mut out: Vec<Op>) {
+    let length = std.f64.hypot(a.x - b.x, a.y - b.y)
+    let gain = if length < 200.0 { 1.0 } else if length > 500.0 { 0.4 } else { -0.0016668 * length + 1.233334 }
+    let offset = if OFFSET * OFFSET * 100.0 > length * length { length / 10.0 } else { OFFSET }
+    let k = if again { offset / 2.0 } else { offset }
+    let diverge = 0.2 + random(mut o) * 0.2
+    let mx = off(mut o, OFFSET * (b.y - a.y) / 200.0, gain)
+    let my = off(mut o, OFFSET * (a.x - b.x) / 200.0, gain)
+    out.push(.Move(if o.exact { a } else { near(mut o, a, k, gain) }))
+    let one = near(mut o, p(mx + a.x + (b.x - a.x) * diverge, my + a.y + (b.y - a.y) * diverge), k, gain)
+    let two = near(mut o, p(mx + a.x + 2.0 * (b.x - a.x) * diverge, my + a.y + 2.0 * (b.y - a.y) * diverge), k, gain)
+    let end = if o.exact { b } else { near(mut o, b, k, gain) }
+    out.push(.Curve(one, two, end))
+}
+
+/// A line. Those that fill an area are always drawn twice.
+priv fn double(mut o: Pen, a: P, b: P, twice: bool, mut out: Vec<Op>) {
+    stroke(mut o, a, b, false, mut out)
+    if twice { stroke(mut o, a, b, true, mut out) }
+}
+
+priv fn along(mut o: Pen, points: Vec<P>, close: bool) -> Vec<Op> {
+    let out: Vec<Op> = []
+    let twice = o.twice
+    let n = points.len()
+    if n < 2 { return out }
+    for i in 0..n - 1 { double(mut o, points[i], points[i + 1], twice, mut out) }
+    if close && n > 2 { double(mut o, points[n - 1], points[0], twice, mut out) }
+    out
+}
+
+/// A smooth line through all of `points` but the first and the last, which only give it a direction.
+priv fn smooth(points: Vec<P>) -> Vec<Op> {
+    let out: Vec<Op> = []
+    if points.len() < 4 { return out }
+    out.push(.Move(points[1]))
+    for i in 1..points.len() - 2 {
+        let (z, a, b, c) = (points[i - 1], points[i], points[i + 1], points[i + 2])
+        out.push(.Curve(p(a.x + (b.x - z.x) / 6.0, a.y + (b.y - z.y) / 6.0), p(b.x + (a.x - c.x) / 6.0, b.y + (a.y - c.y) / 6.0), b))
+    }
+    out
+}
+
+priv fn through(mut o: Pen, points: Vec<P>, offset: f64) -> Vec<Op> {
+    let ps: Vec<P> = [near(mut o, points[0], offset)]
+    for q in points { ps.push(near(mut o, q, offset)) }
+    ps.push(near(mut o, points[points.len() - 1], offset))
+    smooth(ps)
+}
+
+priv fn curve_ops(mut o: Pen, points: Vec<P>) -> Vec<Op> {
+    let out = through(mut o, points, 1.0 + o.roughness * 0.2)
+    if o.twice {
+        let other = o.clone()
+        other.state = o.seed + 1
+        for op in through(mut other, points, 1.5 * (1.0 + o.roughness * 0.22)) { out.push(op) }
+    }
+    out
+}
+
+/// One line without breaks, for an area that is filled. `draw` gets a pen that is a bit rougher.
+priv fn merged(mut o: Pen, draw: (mut Pen) -> Vec<Op>) -> Vec<Op> {
+    let (roughness, twice) = (o.roughness, o.twice)
+    if roughness > 0.0 { o.roughness = roughness + 0.8 }
+    o.twice = false
+    let ops = draw(mut o)
+    o.roughness = roughness
+    o.twice = twice
+    let out: Vec<Op> = []
+    for op in ops { if out.is_empty() || !(op is .Move(_)) { out.push(op) } }
+    out
+}
+
+priv fn solid(mut o: Pen, points: Vec<P>) -> Vec<Op> {
+    let out: Vec<Op> = []
+    if points.len() < 3 { return out }
+    for i in 0..points.len() {
+        let q = near(mut o, points[i], OFFSET)
+        out.push(if i == 0 { .Move(q) } else { .Line(q) })
+    }
+    out
+}
+
+@derive(Copy)
+priv struct Edge {
+    priv low: f64
+    priv high: f64
+    priv x: f64
+    priv slope: f64
+}
+
+priv fn turn(q: P, degrees: f64) -> P {
+    let a = std.f64.PI / 180.0 * degrees
+    let (c, s) = (std.f64.cos(a), std.f64.sin(a))
+    p(q.x * c - q.y * s, q.x * s + q.y * c)
+}
+
+priv fn order(a: f64, b: f64) -> Ordering { if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+
+/// The lines that fill the area inside `points`, `angle` degrees from upright.
+priv fn hachure(mut o: Pen, points: Vec<P>, angle: f64) -> Vec<(P, P)> {
+    let out: Vec<(P, P)> = []
+    let gap = std.f64.max(1.0, std.f64.floor(o.width * 4.0 + 0.5))
+    let step = if o.roughness >= 1.0 && random(mut o) > 0.7 { gap } else { 1.0 }
+    let edges: Vec<Edge> = []
+    let n = points.len()
+    if n < 3 { return out }
+    for i in 0..n {
+        let (a, b) = (turn(points[i], angle), turn(points[(i + 1) % n], angle))
+        if a.y == b.y || i == n - 1 && points[0] == points[n - 1] { continue }
+        edges.push(Edge { low: std.f64.min(a.y, b.y), high: std.f64.max(a.y, b.y), x: if a.y < b.y { a.x } else { b.x }, slope: (b.x - a.x) / (b.y - a.y) })
+    }
+    if edges.is_empty() { return out }
+    edges.sort_by { a, b => if a.low != b.low { order(a.low, b.low) } else if a.x != b.x { order(a.x, b.x) } else { order(a.high, b.high) } }
+    let active: Vec<Edge> = []
+    let y = edges[0].low
+    let next: u64 = 0
+    let turns: u64 = 0
+    while next < edges.len() || !active.is_empty() {
+        while next < edges.len() && edges[next].low <= y { active.push(edges[next]); next += 1 }
+        let left: Vec<Edge> = []
+        for e in active { if e.high > y { left.push(e) } }
+        active = left
+        active.sort_by { a, b => order(a.x, b.x) }
+        if step != 1.0 || turns % gap.to_u64() == 0 {
+            let i: u64 = 0
+            while i + 1 < active.len() {
+                let (from, to) = (std.f64.floor(active[i].x + 0.5), std.f64.floor(active[i + 1].x + 0.5))
+                out.push((turn(p(from, y), -angle), turn(p(to, y), -angle)))
+                i += 2
+            }
+        }
+        y += step
+        for i in 0..active.len() { active[i].x += step * active[i].slope }
+        turns += 1
+    }
+    out
+}
+
+priv fn lines(mut o: Pen, points: Vec<P>) -> Vec<Op> {
+    let out: Vec<Op> = []
+    for (a, b) in hachure(mut o, points, 49.0) {
+        if o.fill != "zigzag" { double(mut o, a, b, true, mut out); continue }
+        if a == b { continue }
+        let g = turn(p(std.f64.max(o.width * 4.0, 0.1) * 0.5, 0.0), -41.0)
+        double(mut o, p(a.x - g.x, a.y + g.y), b, true, mut out)
+        double(mut o, p(a.x + g.x, a.y - g.y), b, true, mut out)
+    }
+    if o.fill == "cross-hatch" { for (a, b) in hachure(mut o, points, 139.0) { double(mut o, a, b, true, mut out) } }
+    out
+}
+
+/// The fill of a shape whose corners are `points`, followed by its outline.
+priv fn parts(mut o: Pen, points: Vec<P>, move outline: Vec<Op>) -> Vec<Part> {
+    let out: Vec<Part> = []
+    if o.fill == "solid" { out.push(Part { kind: .Solid, ops: solid(mut o, points) }) }
+    else if !o.fill.is_empty() { out.push(Part { kind: .Lines, ops: lines(mut o, points) }) }
+    out.push(Part { kind: .Stroke, ops: outline })
+    out
+}
+
+pub fn polygon(move o: Pen, points: Vec<P>) -> Vec<Part> {
+    let outline = along(mut o, points, true)
+    parts(mut o, points, outline)
+}
+
+/// Straight lines from point to point.
+pub fn path(move o: Pen, points: Vec<P>) -> Vec<Part> { [Part { kind: .Stroke, ops: along(mut o, points, false) }] }
+
+priv fn round(c: P, rx: f64, ry: f64, angle: f64) -> P { p(c.x + rx * std.f64.cos(angle), c.y + ry * std.f64.sin(angle)) }
+
+priv fn ellipse_points(mut o: Pen, step: f64, c: P, rx: f64, ry: f64, offset: f64, overlap: f64, mut core: Vec<P>) -> Vec<P> {
+    let all: Vec<P> = []
+    let full = std.f64.PI * 2.0
+    if o.roughness == 0.0 {
+        let s = step / 4.0
+        all.push(round(c, rx, ry, -s))
+        let angle = 0.0f64
+        while angle <= full { core.push(round(c, rx, ry, angle)); all.push(round(c, rx, ry, angle)); angle += s }
+        all.push(round(c, rx, ry, 0.0))
+        all.push(round(c, rx, ry, s))
+        return all
+    }
+    let start = off(mut o, 0.5) - std.f64.PI / 2.0
+    all.push(near(mut o, round(c, 0.9 * rx, 0.9 * ry, start - step), offset))
+    let angle = start
+    while angle < full + start - 0.01 {
+        let q = near(mut o, round(c, rx, ry, angle), offset)
+        core.push(q)
+        all.push(q)
+        angle += step
+    }
+    all.push(near(mut o, round(c, rx, ry, start + full + overlap * 0.5), offset))
+    all.push(near(mut o, round(c, 0.98 * rx, 0.98 * ry, start + overlap), offset))
+    all.push(near(mut o, round(c, 0.9 * rx, 0.9 * ry, start + overlap * 0.5), offset))
+    all
+}
+
+priv fn ellipse_ops(mut o: Pen, step: f64, c: P, rx: f64, ry: f64, mut core: Vec<P>) -> Vec<Op> {
+    let high = between(mut o, 0.4, 1.0)
+    let overlap = step * between(mut o, 0.1, high)
+    let out = smooth(ellipse_points(mut o, step, c, rx, ry, 1.0, overlap, mut core))
+    if o.twice && o.roughness != 0.0 {
+        let unused: Vec<P> = []
+        for op in smooth(ellipse_points(mut o, step, c, rx, ry, 1.5, 0.0, mut unused)) { out.push(op) }
+    }
+    out
+}
+
+/// An ellipse around `c`.
+pub fn ellipse(move o: Pen, c: P, width: f64, height: f64) -> Vec<Part> {
+    let (rx, ry) = (width / 2.0, height / 2.0)
+    let around = std.f64.sqrt(std.f64.PI * 2.0 * std.f64.sqrt((rx * rx + ry * ry) / 2.0))
+    let step = std.f64.PI * 2.0 / std.f64.ceil(std.f64.max(9.0, 9.0 / std.f64.sqrt(200.0) * around))
+    let loose = 1.0 - o.fitting
+    let dx = off(mut o, rx * loose)
+    let dy = off(mut o, ry * loose)
+    rx += dx
+    ry += dy
+    let core: Vec<P> = []
+    let outline = ellipse_ops(mut o, step, c, rx, ry, mut core)
+    if o.fill != "solid" { return parts(mut o, core, outline) }
+    let unused: Vec<P> = []
+    [Part { kind: .Solid, ops: ellipse_ops(mut o, step, c, rx, ry, mut unused) }, Part { kind: .Stroke, ops: outline }]
+}
+
+priv fn middle(a: P, b: P) -> P { p(a.x + (b.x - a.x) * 0.5, a.y + (b.y - a.y) * 0.5) }
+
+/// Adds points of a curve to `out`, closer to each other where it bends. A smaller `tolerance` gives more of them.
+priv fn flatten(a: P, b: P, c: P, d: P, tolerance: f64, mut out: Vec<P>) {
+    let (ux, uy) = (3.0 * b.x - 2.0 * a.x - d.x, 3.0 * b.y - 2.0 * a.y - d.y)
+    let (vx, vy) = (3.0 * c.x - 2.0 * d.x - a.x, 3.0 * c.y - 2.0 * d.y - a.y)
+    if std.f64.max(ux * ux, vx * vx) + std.f64.max(uy * uy, vy * vy) < tolerance {
+        if out.is_empty() || std.f64.hypot(out[out.len() - 1].x - a.x, out[out.len() - 1].y - a.y) > 1.0 { out.push(a) }
+        out.push(d)
+        return
+    }
+    let (ab, bc, cd) = (middle(a, b), middle(b, c), middle(c, d))
+    let (abc, bcd) = (middle(ab, bc), middle(bc, cd))
+    let m = middle(abc, bcd)
+    flatten(a, ab, abc, m, tolerance, mut out)
+    flatten(m, bcd, cd, d, tolerance, mut out)
+}
+
+priv fn far(q: P, a: P, b: P) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y)
+    let l = dx * dx + dy * dy
+    let t = if l == 0.0 { 0.0 } else { std.f64.clamp(((q.x - a.x) * dx + (q.y - a.y) * dy) / l, 0.0, 1.0) }
+    std.f64.hypot(q.x - a.x - t * dx, q.y - a.y - t * dy)
+}
+
+/// `points` without those that are less than `distance` away from the line without them.
+pub fn simplify(points: Vec<P>, distance: f64) -> Vec<P> {
+    let out: Vec<P> = []
+    if points.is_empty() { return out }
+    out.push(points[0])
+    // The spans that are still to do, the next one last.
+    let spans: Vec<(u64, u64)> = [(0, points.len() - 1)]
+    while !spans.is_empty() {
+        let (from, to) = spans[spans.len() - 1]
+        spans.truncate(spans.len() - 1)
+        let (most, at) = (0.0f64, from)
+        for i in from + 1..to {
+            let d = far(points[i], points[from], points[to])
+            if d > most { most = d; at = i }
+        }
+        if most > distance { spans.push((at, to)); spans.push((from, at)) } else { out.push(points[to]) }
+    }
+    out
+}
+
+/// A smooth line through `points`.
+pub fn curve(move o: Pen, points: Vec<P>) -> Vec<Part> {
+    let outline = curve_ops(mut o, points)
+    let out: Vec<Part> = []
+    if o.fill == "solid" { out.push(Part { kind: .Solid, ops: merged(mut o) { mut pen => curve_ops(mut pen, points) } }) }
+    else if !o.fill.is_empty() {
+        let ps: Vec<P> = [points[0]]
+        for q in points { ps.push(q) }
+        ps.push(points[points.len() - 1])
+        let flat: Vec<P> = []
+        let at = ps[0]
+        for op in smooth(ps) { if op is .Curve(b, c, d) { flatten(at, b, c, d, 10.0, mut flat); at = d } }
+        out.push(Part { kind: .Lines, ops: lines(mut o, simplify(flat, (1.0 + o.roughness) / 2.0)) })
+    }
+    out.push(Part { kind: .Stroke, ops: outline })
+    out
+}
+
+priv fn trace_ops(mut o: Pen, way: Vec<Op>) -> Vec<Op> {
+    let out: Vec<Op> = []
+    let at = p(0.0, 0.0)
+    let twice = o.twice
+    for op in way {
+        match op {
+            .Move(a) => at = a,
+            .Line(a) => { double(mut o, at, a, twice, mut out); at = a },
+            .Curve(a, b, c) => {
+                for i in 0..if twice { 2u64 } else { 1u64 } {
+                    let k = if i == 0 { OFFSET } else { OFFSET + 0.3 }
+                    out.push(.Move(at))
+                    let one = near(mut o, a, k)
+                    let two = near(mut o, b, k)
+                    out.push(.Curve(one, two, c))
+                }
+                at = c
+            },
+        }
+    }
+    out
+}
+
+/// The outline `way`, which is one line of straight and bent pieces.
+pub fn trace(move o: Pen, way: Vec<Op>) -> Vec<Part> {
+    o.exact = true
+    let outline = trace_ops(mut o, way)
+    let out: Vec<Part> = []
+    if o.fill == "solid" { out.push(Part { kind: .Solid, ops: merged(mut o) { mut pen => trace_ops(mut pen, way) } }) }
+    else if !o.fill.is_empty() {
+        let flat: Vec<P> = []
+        let at = p(0.0, 0.0)
+        for op in way {
+            match op {
+                .Move(a) | .Line(a) => { flat.push(a); at = a },
+                .Curve(a, b, c) => {
+                    let piece: Vec<P> = []
+                    flatten(at, a, b, c, 1.0, mut piece)
+                    for q in piece { flat.push(q) }
+                    at = c
+                },
+            }
+        }
+        out.push(Part { kind: .Lines, ops: lines(mut o, simplify(flat, (1.0 + o.roughness) / 2.0)) })
+    }
+    out.push(Part { kind: .Stroke, ops: outline })
+    out
+}
+
+/// A curve with one point `m` that it leans to, as SVG has it.
+pub fn lean(from: P, m: P, to: P) -> Op {
+    .Curve(p(from.x + 2.0 * (m.x - from.x) / 3.0, from.y + 2.0 * (m.y - from.y) / 3.0), p(to.x + 2.0 * (m.x - to.x) / 3.0, to.y + 2.0 * (m.y - to.y) / 3.0), to)
+}
+
+/// The place at `t`, from 0 to 1, of a curve.
+pub fn on_curve(a: P, b: P, c: P, d: P, t: f64) -> P {
+    let u = 1.0 - t
+    let (i, j, k, l) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t)
+    p(i * a.x + j * b.x + k * c.x + l * d.x, i * a.y + j * b.y + k * c.y + l * d.y)
+}
+
+priv fn ends(move o: Pen) -> Vec<Op> { path(move o, [p(0.0, 0.0), p(100.0, 0.0)])[0].ops.clone() }
+
+test "a pen draws the same line every time, and a careful one ends where it should" {
+    let ops = ends(Pen { exact: true, ..Pen.new(7, 1.0, 2.0, "") })
+    assert ops.len() == 4
+    assert ops[0] is .Move(a) && a == p(0.0, 0.0)
+    assert ops[1] is .Curve(_, _, d) && d == p(100.0, 0.0)
+    let (a, b) = (ends(Pen.new(7, 1.0, 2.0, "")), ends(Pen.new(7, 1.0, 2.0, "")))
+    assert a[0] is .Move(x) && b[0] is .Move(y) && x == y && x != p(0.0, 0.0)
+}
+
+test "an area is filled up to its edges" {
+    let square: Vec<P> = [p(0.0, 0.0), p(80.0, 0.0), p(80.0, 80.0), p(0.0, 80.0)]
+    for fill in ["hachure", "cross-hatch", "zigzag", "solid"] {
+        let out = polygon(Pen { exact: true, ..Pen.new(3, 0.0, 1.0, fill) }, square)
+        assert out.len() == 2
+        assert out[0].ops.len() >= 4
+        for op in out[0].ops {
+            let q = match op { .Move(a) | .Line(a) => a, .Curve(_, _, a) => a }
+            assert q.x > -3.0 && q.x < 83.0 && q.y > -3.0 && q.y < 83.0
+        }
+    }
+}
+
+test "points on a straight line are left out" {
+    assert simplify([p(0.0, 0.0), p(5.0, 0.1), p(10.0, 0.0), p(10.0, 10.0)], 0.75) == [p(0.0, 0.0), p(10.0, 0.0), p(10.0, 10.0)]
+}

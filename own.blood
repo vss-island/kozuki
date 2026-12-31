@@ -80,7 +80,7 @@ priv fn tidy(all: str, folder: str) needs { std.sys.Fs } fails { std.sys.IoError
 
 /// What a theme made the compiler or the program say, for the log of a build. GitHub takes some lines of a log as
 /// commands, and those of a stranger shouldn't be.
-priv fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
+pub fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
 
 priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
     let files = package(text)
