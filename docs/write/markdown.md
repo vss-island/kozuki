@@ -96,7 +96,8 @@ A line with `<<<` shows a file of the repository, so an example can be code that
 - The braces can hold lines to highlight, another language and `:line-numbers`, as in `{1,3-4 rust:line-numbers}`.
 - `[A name]` at the end takes the place of the name of the file.
 
-The build stops when the file or the region is gone. A file has to be inside the repository.
+The build stops when the file or the region is gone. A file has to be inside the repository, and Git's own files are
+never shown.
 
 ## Tabs
 

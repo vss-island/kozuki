@@ -333,7 +333,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     }
     let pages: Vec<Page> = []
     let taken: Set<str> = Set.new()
-    let folders = Folders { docs: source.clone(), top: real(std.path.normalize(top))? }
+    let folders = Folders.of(source, top)?
     for e in move list {
         let (text, missing_files) = with_files(read("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
         let home = url_of(e.file) == "index.html"

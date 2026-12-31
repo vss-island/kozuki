@@ -7,6 +7,18 @@ pub struct Folders {
     pub docs: str
     /// The top of the repository, with links followed.
     pub top: str
+    /// The folder where Git keeps its own files, with links followed, or empty. Passwords can be in there.
+    pub git: str
+}
+
+/// The folders of a project with its docs in `docs`, in the repository `top`.
+pub fn Folders.of(docs: str, top: str) -> Folders needs { std.sys.Fs } fails { std.sys.IoError } {
+    let there = real(std.path.normalize(top))?
+    let git = std.path.join(there, ".git")
+    // In a worktree or a submodule, a file says where the folder is.
+    let says = std.sys.Fs.read_text(git) catch { _ => "" }
+    if says.starts_with("gitdir:") { git = std.path.normalize(std.path.join(there, says[7..says.len()].trim())) }
+    Folders { docs: docs.clone(), top: there, git: real(git)? }
 }
 
 /// What a line that starts with `<<<` asks for.
@@ -38,15 +50,17 @@ priv fn wanted(line: str) -> Wanted {
         rest = rest[0..brace].trim().clone()
     }
     let hash = rest.rfind("#") ?? rest.len()
+    if hash < rest.len() && rest[hash..rest.len()].contains("/") { hash = rest.len() }
     if hash < rest.len() { w.piece = rest[hash + 1..rest.len()].clone() }
     w.path = rest[0..hash].clone()
     w
 }
 
 /// The start or the end of a region that `line` marks: `#region name` as in VitePress, or `ANCHOR: name` as in mdBook.
-/// The name of an end can be empty.
-priv fn border(line: str) -> Option<(bool, str)> {
-    for (sign, starts) in [("#region", true), ("#endregion", false), ("ANCHOR:", true), ("ANCHOR_END:", false)] {
+/// The name of an end can be empty. `wanted` is the region that the page asks for: `// region name` without the `#` only
+/// counts for that one, as it can also be the start of a sentence.
+priv fn border(line: str, wanted: str) -> Option<(bool, str)> {
+    for (sign, starts) in [("#region", true), ("#endregion", false), ("ANCHOR:", true), ("ANCHOR_END:", false), ("region", true), ("endregion", false)] {
         let at = line.find(sign) ?? line.len()
         if at == line.len() { continue }
         // Only the sign of a comment can stand before it.
@@ -58,6 +72,7 @@ priv fn border(line: str) -> Option<(bool, str)> {
         name = name[0..name.find(" ") ?? name.len()].clone()
         if name is "-->" | "*/" { name = "" }
         if starts && name.is_empty() { continue }
+        if sign is "region" | "endregion" && (wanted.is_empty() || rest.trim() != wanted || line[0..at].trim().is_empty()) { continue }
         return .Some((starts, name))
     }
     .None
@@ -70,7 +85,7 @@ priv fn cut(text: str, piece: str) -> Option<Vec<str>> {
     let open: Vec<str> = []
     let found = piece.is_empty()
     for line in text.lines() {
-        if border(line) is .Some((starts, name)) {
+        if border(line, piece) is .Some((starts, name)) {
             if starts {
                 if name == piece { found = true }
                 open.push(name)
@@ -116,8 +131,9 @@ priv fn code_from(w: Wanted, page: str, folders: Folders) -> Vec<str> needs { st
     if w.path.is_empty() || !std.sys.Fs.exists(path)? { fail Problem { message: "\"${w.path}\" leads to nothing" } }
     let place = real(path)?
     if !under(place, folders.top) { fail Problem { message: "\"${w.path}\" is outside of the repository" } }
-    // Git keeps passwords there.
-    for part in place.split("/") { if std.text.lower(part) == ".git" { fail Problem { message: "\"${w.path}\" belongs to Git, so it can't be shown" } } }
+    let ours = !under(place, folders.git)
+    for p in [path.clone(), place.clone()] { for part in p.split("/") { if std.text.lower(part) == ".git" { ours = false } } }
+    if !ours { fail Problem { message: "\"${w.path}\" belongs to Git, so it can't be shown" } }
     let text = try { std.sys.Fs.read_text(place)? } catch {
         std.sys.IoError { .. } => fail Problem { message: "\"${w.path}\" can't be read. Is it a file?" },
         std.Malformed { .. } => fail Problem { message: "\"${w.path}\" isn't UTF-8 text" },
@@ -132,9 +148,18 @@ pub fn with_files(text: str, page: str, folders: Folders) -> (str, Vec<str>) nee
     if !text.contains("<<< ") { return (text.clone(), wrong) }
     let out = ""
     let place = start()
+    let hidden = false
     for line in text.lines() {
         let t = line.trim().clone()
         let code = in_code(mut place, line)
+        // What is in a comment of HTML isn't on the page.
+        let was = hidden
+        if !code {
+            let open = line.rfind("<!--") ?? line.len()
+            let close = line.rfind("-->") ?? line.len()
+            if open < line.len() { hidden = close == line.len() || close < open } else if close < line.len() { hidden = false }
+        }
+        if was || hidden { out.push("$line\n"); continue }
         if !code && !t.starts_with("<<< ") {
             let n: u64 = 0
             while n < t.len() && (t.byte(n) == '-' || t.byte(n) == '*' || t.byte(n) == '+' || t.byte(n) == '>' || t.byte(n) == ' ') { n += 1 }
@@ -159,6 +184,7 @@ pub fn with_files(text: str, page: str, folders: Folders) -> (str, Vec<str>) nee
 test "a line says which part of which file it wants" {
     let w = wanted("<<< ../src/my file.rs#start{1,3-4 rust:line-numbers} [The start]")
     assert w.path == "../src/my file.rs" && w.piece == "start" && w.lines == "1,3-4" && w.lang == "rust:line-numbers" && w.title == "The start"
+    assert wanted("<<< c#/a.cs").path == "c#/a.cs" && wanted("<<< c#/a.cs#x").piece == "x"
     assert wanted("<<< a.rs").path == "a.rs"
     assert wanted("<<< a.rs{2}").lines == "2"
 }
@@ -169,12 +195,14 @@ test "regions are cut out, without their marks and indent" {
     assert cut(text, "two") == .Some(["d"])
     assert cut(text, "x") == .Some(["e"])
     assert cut(text, "no") is .None
+    assert cut("// region of memory\na\n// region one\nb\n// endregion one\n", "one") == .Some(["b"])
+    assert cut("// region of memory\n", "") == .Some(["// region of memory"])
     assert cut(text, "") == .Some(["a", "  b", "    c", "  d", "e", "let s = \"#region no\""])
     assert cut("<!-- #region a -->\nx\n<!-- #endregion -->\ny\n", "a") == .Some(["x"])
 }
 
 priv fn page_with(line: str) -> (str, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
-    with_files(line, "start/a.md", Folders { docs: "/p/docs", top: "/p" })?
+    with_files(line, "start/a.md", Folders.of("/p/docs", "/p")?)?
 }
 
 test "code comes from a file of the repository" {
@@ -189,10 +217,22 @@ test "code comes from a file of the repository" {
         assert page_with("- x\n\n  <<< ../../src/a.rs{1}\n")?.0 == "- x\n\n\n  ~~~~rs {1} [a.rs]\n  fn a() {}\n  ~~~\n  ~~~~\n\n"
         assert page_with("<<< @/b.sql{:line-numbers} [One]\n")?.0.contains("~~~sql:line-numbers [One]\nSELECT 1;\n~~~")
         assert page_with("```\n<<< @/b.sql\n```\n")?.0 == "```\n<<< @/b.sql\n```\n"
+        assert page_with("<!--\n<<< gone\n-->\n<<< @/b.sql\n")?.1.is_empty()
         assert page_with("- <<< @/b.sql\n")?.1[0].contains("line of its own")
         assert page_with("<<< ../../src/gone.rs")?.1[0].contains("leads to nothing")
         assert page_with("<<< ../../src/a.rs#x")?.1[0].contains("no region called \"x\"")
         assert page_with("<<< ../../../other")?.1[0].contains("outside of the repository")
         assert page_with("<<< ../../.git/config")?.1[0].contains("belongs to Git")
+    }
+}
+
+test "Git's own files stay private wherever they are" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/p/store")?
+        std.sys.Fs.make_dir_all("/p/docs/start")?
+        std.sys.write_text("/p/store/config", "secret")?
+        std.sys.write_text("/p/.git", "gitdir: store\n")?
+        assert page_with("<<< ../../store/config")?.1[0].contains("belongs to Git")
+        assert page_with("<<< ../../.git")?.1[0].contains("belongs to Git")
     }
 }
