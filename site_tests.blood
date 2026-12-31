@@ -21,12 +21,13 @@ test "a project becomes a site of plain files" {
         assert b.pages == 2
         let a = std.sys.Fs.read_text("/p/site/start/a.html")?
         assert a.contains("<title>A &amp; B · Ohara</title>")
-        assert a.contains("href=\"../kozuki/kozuki.css\"")
+        assert a.contains("href=\"../kozuki/kozuki.css?v=")
         assert a.contains("href=\"../index.html#why\"")
         assert a.contains("aria-current=\"page\"")
         assert !a.contains("{{")
         let home = std.sys.Fs.read_text("/p/site/index.html")?
         assert home.contains("<p>A library.</p>")
+        assert home.contains("<script src=\"kozuki/stone.js?v=")
         assert home.contains("<a href=\"start/a.html\">Start</a>")
         assert std.sys.Fs.exists("/p/site/images/x.svg")?
         assert std.sys.Fs.read_text("/p/site/search.json")?.contains("\"url\":\"start/a.html\"")
@@ -110,7 +111,7 @@ test "old addresses and missing ones lead somewhere" {
         assert std.sys.Fs.read_text("/p/site/old/x.html")?.contains("+ location.hash)")
         let gone = std.sys.Fs.read_text("/p/site/404.html")?
         assert gone.contains("href=\"/ohara/start/a.html\"")
-        assert gone.contains("href=\"/ohara/kozuki/kozuki.css\"")
+        assert gone.contains("href=\"/ohara/kozuki/kozuki.css?v=")
         assert gone.contains("href=\"#k-main\"") && !gone.contains("<base")
         put("/p/kozuki.toml", "title = 'O'\n[redirect]\n'old.html' = 'gone.md'\n")?
         assert problem("/p", "").contains("gone.md")

@@ -169,6 +169,10 @@ priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
     wrap(c, p, logo, page_main(c, pages, p, ""))
 }
 
+/// Different after every change to the theme. Browsers keep files for a while, and an address with another version makes
+/// them get the new ones.
+priv fn version() -> str { "${std.hash.xxh64(std.bytes.of_str("${kozuki.theme.CSS}${kozuki.theme.JS}${kozuki.theme.STONE}"), 1)}" }
+
 priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let home = p.url == "index.html"
     let root = if p.url == "404.html" { kozuki.text.escape(c.base) } else { kozuki.text.to_root(p.url) }
@@ -176,6 +180,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
         ("ROOT", root.clone()),
+        ("VERSION", version()),
         ("PALETTE", c.theme.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
@@ -184,7 +189,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
         ("MAIN", main.clone()),
-        ("SCRIPT", if home { "<script src=\"kozuki/stone.js\"></script>\n" } else { "" }),
+        ("SCRIPT", if home { "<script src=\"kozuki/stone.js?v=${version()}\"></script>\n" } else { "" }),
     ])
 }
 
