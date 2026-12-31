@@ -425,7 +425,9 @@ pub fn html(f: Formula) -> Result<str, str> {
         .Some(t) => if t.style is .Parenthesized { "<span>(${kozuki.text.escape(text_at(w.doc, t.span))})</span>" } else { "<span>${kozuki.text.escape(text_at(w.doc, t.span))}</span>" },
         .None => "",
     }
-    .Ok("<div class=\"formula\" tabindex=\"0\"><math display=\"block\">${w.out}</math>$name</div>\n")
+    // A paragraph can't hold a div.
+    let (outer, end) = if f.written.is_empty() { ("div", "\n") } else { ("span", "") }
+    .Ok("<$outer class=\"formula\" tabindex=\"0\"><math display=\"block\">${w.out}</math>$name</$outer>$end")
 }
 
 /// The MathML of a formula in a line, without the outer element.

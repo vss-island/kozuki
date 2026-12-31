@@ -207,6 +207,8 @@ $$
 - Readers need no JavaScript for it: a formula becomes MathML, which browsers draw themselves.
 - Prices and names such as $5 or $HOME stay text, because a formula has no space inside its signs and no letter or digit
   right after them. If two dollar signs in a line are taken for a formula by mistake, write `\$`.
+- In a table, write `\|` for a line in a formula, because `|` ends the cell.
+- The names of pages in `SUMMARY.md` are plain text, so a formula there stays as you wrote it.
 - A command that Kozuki doesn't know stops the build. It knows those for Greek letters, signs, fractions, roots, sums,
   brackets, accents, matrices, `cases`, `aligned`, `\text`, `\color` and more, but not `\label` and `\ref`.
 
