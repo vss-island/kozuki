@@ -30,6 +30,7 @@ blood test
 | [`serve.blood`](../serve.blood) | Shows the site while someone writes |
 | [`summary.blood`](../summary.blood) | Reads `SUMMARY.md` |
 | [`prepare.blood`](../prepare.blood) | Footnotes, boxes and tabs |
+| [`files.blood`](../files.blood) | Code that a page takes from a file |
 | [`page.blood`](../page.blood) | Turns a page into HTML |
 | [`code.blood`](../code.blood) | Colours code |
 | [`diagram.blood`](../diagram.blood) | Draws diagrams |

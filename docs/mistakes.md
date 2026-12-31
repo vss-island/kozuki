@@ -8,6 +8,8 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | Kozuki says | What to do |
 | --- | --- |
 | `"…" leads to nothing` | Correct the link. The path counts from the folder of the page it is on |
+| `"…" has no region called "…"` | Check the name after `#`, and the [`#region` in the file](write/markdown.md#code-from-a-file) |
+| `a block of code has … lines, so {…} can't be highlighted` | Count the lines again. The first one is 1 |
 | `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
 | `kozuki.toml: there is no symbol "…"`, or no theme | Pick one from the list in the message. [What they look like](settings.md#symbols-and-themes) |
 | `… has a mistake`, with the name of your theme | Correct the line that the message names. [How to write a theme](write/theme.md) |

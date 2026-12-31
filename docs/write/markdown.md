@@ -32,6 +32,73 @@ GitHub has `NOTE`, `TIP`, `IMPORTANT`, `WARNING` and `CAUTION`. VitePress has `i
 Until somebody opens it.
 :::
 
+## Lines of code
+
+Numbers in braces highlight lines, and `:line-numbers` counts them. Write `:line-numbers=7` to start at another number:
+
+````md
+```toml:line-numbers {2,4-5}
+title = "Poneglyph"
+repo = "https://github.com/vss-island/poneglyph"
+
+[[action]]
+label = "Build your first ledger"
+```
+````
+
+```toml:line-numbers {2,4-5}
+title = "Poneglyph"
+repo = "https://github.com/vss-island/poneglyph"
+
+[[action]]
+label = "Build your first ledger"
+```
+
+A comment at the end of a line marks it, and isn't shown. Use the comments of the language, such as `//`, `#`, `--` or
+`<!-- -->`:
+
+````md
+```ts
+const port = 3000 // [!code --]
+const port = 8080 // [!code ++]
+```
+````
+
+```ts
+const port = 3000 // [!code --]
+const port = 8080 // [!code ++]
+```
+
+| Comment | What it does |
+| --- | --- |
+| `[!code highlight]` | Highlights the line |
+| `[!code ++]` and `[!code --]` | Shows it as added or removed. The copy button leaves removed lines out |
+| `[!code focus]` | Dims all other lines until someone points at the code |
+| `[!code error]` and `[!code warning]` | Colours it as a mistake or a risk |
+
+`[!code highlight:3]` marks three lines, starting with this one. A comment on a line of its own is for the next line.
+In a block of the language `md` these comments stay as they are.
+
+## Code from a file
+
+A line with `<<<` shows a file of the repository, so an example can be code that your tests run:
+
+```md
+<<< ../../example/docs/theme.blood#compass{2}
+```
+
+<<< ../../example/docs/theme.blood#compass{2}
+
+- The path counts from the folder of the page. `@/` at its start is the source folder.
+- After `#` comes the name of a region, if you don't want the whole file. Put `// #region compass` and
+  `// #endregion compass` around it in the file, as comments of its language. `ANCHOR: compass` and `ANCHOR_END: compass`,
+  the way of mdBook, work too.
+- The braces can hold lines to highlight, another language and `:line-numbers`, as in `{1,3-4 rust:line-numbers}`.
+- `[A name]` at the end takes the place of the name of the file.
+
+The build stops when the file or the region is gone. A file has to be inside the repository, and Git's own files are
+never shown.
+
 ## Tabs
 
 Several code blocks can share one place. The name of a tab is in brackets:

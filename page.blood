@@ -401,11 +401,9 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
     let text = batch.text
     let event = batch.events[at]
     if event is .Code { info, text: span } {
-        let b = kozuki.code.Block {
-            lang: kozuki.code.lang_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
-            name: kozuki.code.name_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
-            text: unmark(std.text.from_utf8_slice(span.slice(text)) ?? "", w.notes)
-        }
+        let wrong: Vec<str> = []
+        let b = kozuki.code.read(std.text.from_utf8_slice(info.slice(text)) ?? "", unmark(std.text.from_utf8_slice(span.slice(text)) ?? "", w.notes), mut wrong)
+        for why in wrong { w.page.broken.push("${w.page.entry.file}: $why") }
         if b.lang == "mermaid" {
             settle(mut w, .None)
             match kozuki.diagram.figure(b.text) {

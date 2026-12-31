@@ -135,6 +135,19 @@ pre code{font-size:14px;overflow-wrap:normal}
 .res{background:var(--ice);color:var(--on);padding-top:18px;scrollbar-color:var(--bar) transparent}
 .err{color:var(--err);font-weight:600}.res .err{color:var(--bad)}
 .code i{font-style:normal}.k{color:var(--key);font-weight:500}.s,.add{color:var(--ice)}.del{color:var(--err)}.n{color:var(--num)}.c{color:var(--com)}.f,.t{color:var(--pale)}
+/* marked and numbered lines */
+pre code:has(>.l){display:block;width:max-content;min-width:100%}
+.l{display:block;line-height:26.4px;margin-inline:-20px;padding-inline:20px;--mark:transparent;border-left:3px solid var(--mark);padding-left:17px}
+.l.hl{--mark:var(--ice);background:color-mix(in srgb,var(--ice) 15%,transparent)}
+.l.plus{--mark:var(--ice);background:color-mix(in srgb,var(--ice) 15%,transparent)}
+.l.minus,.l.bad{--mark:var(--err);background:color-mix(in srgb,var(--err) 18%,transparent)}
+.l.warn{--mark:var(--num);background:color-mix(in srgb,var(--num) 18%,transparent)}
+.res .l:is(.hl,.plus,.warn){--mark:var(--on);background:color-mix(in srgb,var(--on) 14%,transparent)}.res .l:is(.minus,.bad){--mark:var(--bad);background:color-mix(in srgb,var(--bad) 16%,transparent)}.res[tabindex] .l:before{color:inherit}
+code:has(>:is(.plus,.minus)) .l{position:relative;padding-left:35px}
+.l:is(.plus,.minus):after{position:absolute;left:16px;top:0;content:"+"}.l.minus:after{content:"−"}
+[data-from]{counter-reset:line calc(var(--from) - 1)}
+[data-from] .l:before{counter-increment:line;content:counter(line);display:inline-block;min-width:2ch;margin-right:18px;text-align:right;color:var(--dim)}
+.dim .l:not(.focus){opacity:.55;transition:opacity .2s}:is(pre:hover,pre:focus) .dim .l{opacity:1}
 .diagram{margin:28px 0;padding:20px;background:var(--code);border-radius:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
 .diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:max(min(620px,100%),calc(var(--w)*.8px))}
 @media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
@@ -241,8 +254,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
   const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy', 1600) };
+  /* Lines that are shown as removed aren't part of the code. */
+  const code = b.closest('figure').querySelector('pre').cloneNode(true);
+  code.querySelectorAll('.minus').forEach(l => l.remove());
   /* Browsers have no clipboard on pages without HTTPS. */
-  (navigator.clipboard ? navigator.clipboard.writeText(b.closest('figure').querySelector('pre').textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
+  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
 });
 
 /* Which heading is being read. */

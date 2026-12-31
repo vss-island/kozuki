@@ -30,8 +30,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
   const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy', 1600) };
+  /* Lines that are shown as removed aren't part of the code. */
+  const code = b.closest('figure').querySelector('pre').cloneNode(true);
+  code.querySelectorAll('.minus').forEach(l => l.remove());
   /* Browsers have no clipboard on pages without HTTPS. */
-  (navigator.clipboard ? navigator.clipboard.writeText(b.closest('figure').querySelector('pre').textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
+  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
 });
 
 /* Which heading is being read. */

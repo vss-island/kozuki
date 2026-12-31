@@ -13,6 +13,7 @@ pub fn theme() -> look.Theme {
         .showing(compass())
 }
 
+// #region compass
 /// The rings of the compass turn, and its needle finds its way.
 fn compass() -> look.Symbol {
     look.symbol("A compass of three carved rings floats over the sea at night. The rings turn, and the needle swings between them.", COMPASS)
@@ -24,6 +25,7 @@ fn compass() -> look.Symbol {
             "M19.5 19.5L26 26M84.5 84.5L78 78|M84.5 19.5L78 26M19.5 84.5L26 78|"
         ])
 }
+// #endregion compass
 
 const COMPASS: str = r#"
 vec3 at() { return vec3(0, .45 + sin(T * .6) * .07, 0); }
