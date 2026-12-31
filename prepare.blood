@@ -12,7 +12,7 @@ pub struct Prepared {
 }
 
 /// Where a line stands: in a block of code or not, and in which lists and quotes.
-priv struct Place {
+pub struct Place {
     /// The sign that opened a fenced block, how often it stands there, and its column.
     priv mark: u8
     priv len: u64
@@ -29,7 +29,7 @@ priv struct Place {
     priv boxed: bool
 }
 
-priv fn start() -> Place { Place { mark: 0, len: 0, column: 0, indent: 0, quotes: 0, lists: [], text: false, boxed: false } }
+pub fn start() -> Place { Place { mark: 0, len: 0, column: 0, indent: 0, quotes: 0, lists: [], text: false, boxed: false } }
 
 /// How many columns of white space `s` starts with, when it stands at `column`, and how many bytes they are.
 priv fn space(s: str, column: u64) -> (u64, u64) {
@@ -79,7 +79,7 @@ priv fn in_fence(mut p: Place, line: str) -> Option<bool> {
 }
 
 /// Reads one line and says whether it belongs to a code block, its fences included.
-priv fn in_code(mut p: Place, line: str) -> bool {
+pub fn in_code(mut p: Place, line: str) -> bool {
     p.boxed = false
     if p.len > 0 {
         if in_fence(mut p, line) is .Some(_) { return true }

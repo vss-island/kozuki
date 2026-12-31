@@ -6,20 +6,171 @@ pub struct Block {
     /// The name between brackets after the language, as in `json [config.json]`, or empty.
     pub name: str
     pub text: str
+    /// How each line looks: the classes that `mark` gives it, or an empty text. Lines after the last one have none.
+    pub marks: Vec<str>
+    /// The number of the first line, when the lines are numbered.
+    pub from: Option<u64>
+}
+
+/// The code between two fences. `wrong` gets what a person has to fix.
+pub fn read(info: str, text: str, mut wrong: Vec<str>) -> Block {
+    let (open, end) = name_in(info)
+    let rest = if end == info.len() { info.clone() } else { "${info[0..open]}${info[end + 1..info.len()]}" }
+    let b = Block { lang: lang_of(info), name: name_of(info), text: "", marks: [], from: first_number(rest, mut wrong) }
+    // Markdown is shown as it is written, so that docs can explain these signs.
+    if b.lang is "md" | "markdown" { b.text = text.clone() } else { take_signs(mut b, text, mut wrong) }
+    mark_lines(mut b, rest, mut wrong)
+    b
+}
+
+/// The number after `:line-numbers=`, 1 without one, or `None` when the fence doesn't ask for numbers.
+priv fn first_number(info: str, mut wrong: Vec<str>) -> Option<u64> {
+    let key = ":line-numbers"
+    let at = (info.find(key) ?? info.len()) + key.len()
+    if at > info.len() { return .None }
+    if at == info.len() || info.byte(at) != '=' { return .Some(1) }
+    let to = at + 1
+    while to < info.len() && info.byte(to) >= '0' && info.byte(to) <= '9' { to += 1 }
+    let n = std.text.parse_u64(info[at + 1..to]) ?? 0
+    if to == at + 1 || (to < info.len() && info.byte(to) != ' ' && info.byte(to) != '{') { wrong.push(":line-numbers= needs a number, such as :line-numbers=7") }
+    .Some(n)
+}
+
+/// How many lines `text` has. The line break before the closing fence isn't one of them.
+priv fn count(text: str) -> u64 {
+    let n = text.split("\n").len()
+    if text.is_empty() || text.ends_with("\n") { n - 1 } else { n }
+}
+
+priv fn mark(mut b: Block, line: u64, class: str) {
+    if b.marks.len() <= line { b.marks.reserve(line + 1 - b.marks.len()); while b.marks.len() <= line { b.marks.push("") } }
+    if !b.marks[line].is_empty() { b.marks[line].push(" ") }
+    b.marks[line].push(class)
+}
+
+/// Highlights the lines that a fence names, as in `{2,4-6}`. Other things in braces are left alone.
+priv fn mark_lines(mut b: Block, info: str, mut wrong: Vec<str>) {
+    let open = info.find("{") ?? info.len()
+    let close = info.find_from("}", open) ?? info.len()
+    if close == info.len() { return }
+    let inside = info[open + 1..close].trim().clone()
+    if inside.is_empty() { return }
+    for i in 0..inside.len() {
+        let c = inside.byte(i)
+        if !(c >= '0' && c <= '9') && c != ',' && c != '-' && c != ' ' { return }
+    }
+    let lines = count(b.text)
+    for part in inside.split(",") {
+        let ends: Vec<str> = part.split("-")
+        let first = std.text.parse_u64(ends[0].trim()) ?? 0
+        let last = std.text.parse_u64(ends[ends.len() - 1].trim()) ?? 0
+        if ends.len() > 2 || first == 0 || last < first || last > lines {
+            wrong.push("a block of code has $lines lines, so {$inside} can't be highlighted")
+            return
+        }
+        for i in first..last + 1 { mark(mut b, i - 1, "hl") }
+    }
+}
+
+/// The class of a line with the sign `[!code kind]`.
+priv fn class_of_sign(kind: str) -> str {
+    match kind {
+        "highlight" | "hl" => "hl",
+        "focus" => "focus",
+        "++" => "plus",
+        "--" => "minus",
+        "error" => "bad",
+        "warning" => "warn",
+        _ => "",
+    }
+}
+
+/// `s` without the sign of a comment at its end, and that sign, or an empty text.
+priv fn without_sign(s: str) -> (str, str) {
+    let t = s.trim_end().clone()
+    for sign in ["{/*", "//", "<!--", "--", "/*", "#", ";", "%"] {
+        if !t.ends_with(sign) { continue }
+        let rest = t[0..t.len() - sign.len()].clone()
+        // Some languages repeat the sign, as in `##`.
+        while sign.len() < 3 && !rest.is_empty() && rest.byte(rest.len() - 1) == sign.byte(0) && sign != "/*" { rest = rest[0..rest.len() - 1].clone() }
+        return (rest.trim_end().clone(), sign.clone())
+    }
+    (t, "")
+}
+
+/// How many quotes of any kind `s` has.
+priv fn quotes(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() { if s.byte(i) == '"' || s.byte(i) == '\'' || s.byte(i) == '`' { n += 1 } }
+    n
+}
+
+/// Copies `text` to the block without its comments of the form `// [!code ++]`, and marks their lines.
+/// A comment that has a line to itself is for the next one.
+priv fn take_signs(mut b: Block, text: str, mut wrong: Vec<str>) {
+    if !text.contains("[!code ") { b.text = text.clone(); return }
+    let lines = text.split("\n")
+    let total = count(text)
+    let asked: Vec<(u64, u64, str)> = []
+    let kept: Vec<str> = []
+    for given in lines {
+        let line = given.clone()
+        let alone = false
+        while true {
+            let at = line.find("[!code ") ?? line.len()
+            let end = line.find_from("]", at) ?? line.len()
+            if end == line.len() { break }
+            let before = line[0..at].trim_end().clone()
+            let after = line[end + 1..line.len()].trim().clone()
+            let (bare, sign) = without_sign(before)
+            // Without the sign of a comment, or inside of a text, it is part of the code.
+            if sign.is_empty() || (quotes(before) % 2 == 1 && quotes(after) % 2 == 1) { break }
+            let inside = line[at + 7..end].trim().clone()
+            let colon = inside.find(":") ?? inside.len()
+            let class = class_of_sign(inside[0..colon])
+            let many = if colon == inside.len() { 1u64 } else { std.text.parse_u64(inside[colon + 1..inside.len()]) ?? 0 }
+            if class.is_empty() || many == 0 { wrong.push("there is no [!code $inside]"); break }
+            let close = match sign { "{/*" => "*/}", "/*" => "*/", "<!--" => "-->", _ => "" }
+            // Other words of the comment stay, and so does its sign.
+            line = if after == close || after.is_empty() { bare }
+                else if !close.is_empty() && after.starts_with(close) { "$bare ${after[close.len()..after.len()].trim()}" }
+                else if without_sign(after[0..std.num.min(after.len(), after.find("[!code ") ?? 0)]).0.is_empty() && after.contains("[!code ") { "$bare $after" }
+                else { "$before $after" }
+            alone = line.trim().is_empty()
+            asked.push((kept.len(), std.num.min(many, total), class))
+        }
+        if !alone { kept.push(line) }
+    }
+    b.text = std.text.join(kept, "\n")
+    let lines_left = count(b.text)
+    for (from, many, class) in asked {
+        for i in from..std.num.min(from + many, lines_left) { mark(mut b, i, class) }
+    }
+}
+
+/// Where the name between brackets starts and ends in `info`. It can hold brackets of its own. Without a name, both are
+/// the end of `info`.
+priv fn name_in(info: str) -> (u64, u64) {
+    let open = info.find("[") ?? info.len()
+    let depth: u64 = 0
+    for i in open..info.len() {
+        if info.byte(i) == '[' { depth += 1 }
+        if info.byte(i) == ']' { depth -= 1; if depth == 0 { return (open, i) } }
+    }
+    (info.len(), info.len())
 }
 
 /// The name that a fence gives its block, or an empty text.
 pub fn name_of(info: str) -> str {
-    let open = info.find("[") ?? info.len()
-    let close = info.find_from("]", open) ?? info.len()
-    if close == info.len() { "" } else { info[open + 1..close].trim().clone() }
+    let (open, end) = name_in(info)
+    if end == info.len() { "" } else { info[open + 1..end].trim().clone() }
 }
 
 /// The first word of a fence, so that `sql,ignore` is `sql`.
 pub fn lang_of(info: str) -> str {
     let t = info.trim()
     let end = t.len()
-    for i in 0..t.len() { if t.byte(i) == ',' || t.byte(i) == ' ' || t.byte(i) == '{' { end = i; break } }
+    for i in 0..t.len() { if t.byte(i) == ',' || t.byte(i) == ' ' || t.byte(i) == ':' || t.byte(i) == '{' || t.byte(i) == '[' { end = i; break } }
     let l = std.text.ascii_lower_str(t[0..end].clone())
     if l.is_empty() { "text" } else { l }
 }
@@ -61,44 +212,62 @@ priv fn class_of(tone: syntax.Tone) -> str {
     }
 }
 
-/// `b` as HTML with a class on each coloured word. Lines that start with `ERROR:` stand out in plain text.
+/// `line` as HTML with a class on each coloured word.
+priv fn paint_line(mut lexer: syntax.Lexer, line: str) -> str {
+    let out = ""
+    let spans: Vec<syntax.Span> = []
+    syntax.lex_line(mut lexer, line, mut spans)
+    let at: u64 = 0
+    for s in spans {
+        if s.start > at { out.push(kozuki.text.escape(line[at..s.start].clone())) }
+        let e = kozuki.text.escape(line[s.start..s.end].clone())
+        let c = class_of(s.tone)
+        if c.is_empty() { out.push(e) } else { out.push("<i class=\"$c\">$e</i>") }
+        at = s.end
+    }
+    if at < line.len() { out.push(kozuki.text.escape(line[at..line.len()].clone())) }
+    out
+}
+
+/// `b` as HTML. Lines that start with `ERROR:` stand out in plain text. When some lines are marked or numbered, every
+/// line gets an element of its own.
 pub fn paint(b: Block) -> str {
     let plain = b.lang is "text" | "txt" | "console"
     let known = !(syntax.lang_from_name(b.lang) is .Plain)
     let lexer = syntax.start(if plain { "" } else if known { b.lang } else { "generic" })
     let out = ""
-    let spans: Vec<syntax.Span> = []
     let lines = b.text.split("\n")
-    let last = lines.len()
     // The fence ends with a line break that isn't part of the code.
-    if last > 0 && lines[last - 1].is_empty() { last -= 1 }
+    let last = count(b.text)
+    let apart = !b.marks.is_empty() || b.from is .Some(_)
     for i in 0..last {
-        if i > 0 { out.push("\n") }
         let line = lines[i].clone()
-        if plain {
-            let e = kozuki.text.escape(line)
-            if line.starts_with("ERROR:") { out.push("<b class=\"err\">$e</b>") } else { out.push(e) }
-            continue
-        }
-        spans.clear()
-        syntax.lex_line(mut lexer, line, mut spans)
-        let at: u64 = 0
-        for s in spans {
-            if s.start > at { out.push(kozuki.text.escape(line[at..s.start].clone())) }
-            let e = kozuki.text.escape(line[s.start..s.end].clone())
-            let c = class_of(s.tone)
-            if c.is_empty() { out.push(e) } else { out.push("<i class=\"$c\">$e</i>") }
-            at = s.end
-        }
-        if at < line.len() { out.push(kozuki.text.escape(line[at..line.len()].clone())) }
+        let html = if !plain { paint_line(mut lexer, line) }
+            else if line.starts_with("ERROR:") { "<b class=\"err\">${kozuki.text.escape(line)}</b>" }
+            else { kozuki.text.escape(line) }
+        let end = if i + 1 < last { "\n" } else { "" }
+        if !apart { out.push("$html$end"); continue }
+        let class = if i < b.marks.len() && !b.marks[i].is_empty() { "l ${b.marks[i]}" } else { "l" }
+        out.push("<span class=\"$class\">$html$end</span>")
     }
     out
 }
 
+/// The `code` element of a block.
+priv fn body(b: Block) -> str {
+    let focus = false
+    for m in b.marks { if m.contains("focus") { focus = true } }
+    let class = if focus { " class=\"dim\"" } else { "" }
+    match b.from {
+        .Some(n) => "<code$class data-from style=\"--from:$n\">${paint(b)}</code>",
+        .None => "<code$class>${paint(b)}</code>",
+    }
+}
+
 /// A code block with its name and a button to copy it. `result` is what the code prints.
 pub fn figure(b: Block, result: Option<Block>) -> str {
-    let out = "<figure class=\"code\"><figcaption><span>${if b.name.is_empty() { label(b.lang) } else { kozuki.text.escape(b.name) }}</span><button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\"><code>${paint(b)}</code></pre>"
-    if result is .Some(r) { out.push("<pre class=\"res\" tabindex=\"0\" aria-label=\"Result\"><code>${paint(r)}</code></pre>") }
+    let out = "<figure class=\"code\"><figcaption><span>${if b.name.is_empty() { label(b.lang) } else { kozuki.text.escape(b.name) }}</span><button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\">${body(b)}</pre>"
+    if result is .Some(r) { out.push("<pre class=\"res\" tabindex=\"0\" aria-label=\"Result\">${body(r)}</pre>") }
     out.push("</figure>")
     out
 }
@@ -106,15 +275,22 @@ pub fn figure(b: Block, result: Option<Block>) -> str {
 /// True when `next` is what `b` prints, so both belong in one block.
 pub fn answers(b: Block, next: Block) -> bool { b.lang == "sql" && next.lang == "text" && next.name.is_empty() }
 
+/// A block as a page has it, and what is wrong with it.
+priv fn block_of(info: str, text: str) -> (Block, Vec<str>) {
+    let wrong: Vec<str> = []
+    let b = read(info, text, mut wrong)
+    (b, wrong)
+}
+
 test "code is escaped and coloured" {
-    let h = paint(Block { lang: "sql", name: "", text: "SELECT 1 < 2;\n" })
+    let h = paint(block_of("sql", "SELECT 1 < 2;\n").0)
     assert h.contains("<i class=\"k\">SELECT</i>")
     assert h.contains("&lt;")
     assert !h.contains("\n")
 }
 
 test "errors stand out in results" {
-    assert paint(Block { lang: "text", name: "", text: "ERROR:  23505\n" }) == "<b class=\"err\">ERROR:  23505</b>"
+    assert paint(block_of("", "ERROR:  23505\n").0) == "<b class=\"err\">ERROR:  23505</b>"
 }
 
 test "the first word of a fence is its language" {
@@ -122,4 +298,43 @@ test "the first word of a fence is its language" {
     assert lang_of("") == "text"
     assert name_of("json [~/.config.json]") == "~/.config.json"
     assert name_of("sql") == ""
+}
+
+test "a fence can highlight and number lines" {
+    let (b, wrong) = block_of("ts:line-numbers=7 {1,3-4} [a.ts]", "a\nb\nc\nd\n")
+    assert wrong.is_empty()
+    assert b.lang == "ts" && b.name == "a.ts"
+    assert b.from == .Some(7)
+    assert b.marks == ["hl", "", "hl", "hl"]
+    assert figure(b, .None).contains("<code data-from style=\"--from:7\"><span class=\"l hl\">")
+    assert block_of("ts:line-numbers", "a\n").0.from == .Some(1)
+    assert block_of("ts:no-line-numbers", "a\n").0.from is .None
+    assert block_of("ts {twoslash}", "a\n").1.is_empty()
+    assert block_of("ts:line-numbers=abc", "a\n").1.len() == 1
+    assert block_of("ts [[id].ts] {1}", "a\n").0.name == "[id].ts"
+    for bad in ["{5}", "{0}", "{3-2}", "{1-2-3}", "{1,}"] { assert block_of("ts $bad", "a\nb\nc\nd\n").1.len() == 1 }
+}
+
+test "comments mark lines and disappear" {
+    let (b, wrong) = block_of("ts", "a() // [!code --]\nb() // [!code ++]\n<c/> <!-- [!code focus] -->\n// [!code highlight:2]\nd\ne\nf\n")
+    assert wrong.is_empty()
+    assert b.text == "a()\nb()\n<c/>\nd\ne\nf\n"
+    assert b.marks == ["minus", "plus", "focus", "hl", "hl"]
+    assert block_of("sql", "SELECT 1; -- [!code ++] -- [!code focus]\n").0.marks == ["plus focus"]
+    assert block_of("ts", "a // [!code focus:99]\nb").0.marks == ["focus", "focus"]
+}
+
+test "what stands around such a comment stays right" {
+    for (given, left) in [
+        ("b() // [!code ++] why", "b() // why"), ("{/* [!code ++] */}", ""), ("<p/> {/* [!code ++] */}", "<p/>")
+        ("x /* [!code ++] */ + y", "x + y"), ("x ## [!code ++]", "x"), ("%% [!code ++]", "")
+        ("s = \"use # [!code ++] here\"", "s = \"use # [!code ++] here\""), ("s = \"a\" # [!code ++]", "s = \"a\"")
+        ("x # don't # [!code ++]", "x # don't")
+    ] { assert block_of("ts", "$given\nz").0.text == if left.is_empty() { "z" } else { "$left\nz" } }
+}
+
+test "signs that aren't comments, or stand in Markdown, stay" {
+    assert block_of("json", "\"[!code ++]\"\n").0.text == "\"[!code ++]\"\n"
+    assert block_of("md", "// [!code ++]\n").0.text == "// [!code ++]\n"
+    assert block_of("ts", "// [!code odd]\n").1[0].contains("odd")
 }
