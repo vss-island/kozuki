@@ -58,6 +58,9 @@ priv fn hex(p: [f64; 3]) -> str {
 /// How bright a colour is to the eye.
 priv fn light(c: Rgb) -> f64 { 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b }
 
+/// Whether dark text on the colour `glow` is easy to read: a contrast of 4.5 to 1 or more.
+pub fn glows(glow: str) -> bool { (light(rgb(glow)) + 0.05) / (light(rgb("#1b0409")) + 0.05) >= 4.5 }
+
 priv fn rgb(text: str) -> Rgb {
     let p = parts(text) ?? [0.0, 0.0, 0.0]
     Rgb { r: linear(p[0]), g: linear(p[1]), b: linear(p[2]) }

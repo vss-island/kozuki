@@ -1,14 +1,17 @@
 /// A project's own theme: a Blood file with a function `theme` that returns a `look.Theme`.
 ///
 /// Kozuki compiles it in a package without any rights, next to a small program that prints the theme. So the compiler
-/// itself makes sure that the file can't read files, start programs or use the network. All it can do is return a theme.
+/// itself refuses a file that reads files, starts programs or uses the network. All it can do is return a theme.
 namespace kozuki.own
 
 priv const MAIN: str = """
 namespace printer
 
+/// This function has no rights, so the theme can't ask for any.
+priv fn made() -> look.Theme { theme.theme() }
+
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    let made: look.Theme = theme.theme()
+    let made: look.Theme = made()
     std.sys.Stdio.write_out(std.json.encode(made)) ?? ()
     0
 }
@@ -16,6 +19,8 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
 
 /// Half a minute is far more than a theme needs, so one that never ends doesn't hold up a build.
 priv const LIMIT: u64 = 30_000_000_000
+
+priv const HOUR: i64 = 3_600_000_000_000
 
 /// The files that the compiler gets for the theme `text`.
 priv fn package(text: str) -> Vec<(str, str)> {
@@ -38,38 +43,60 @@ priv fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
     fail kozuki.Problem { message: "Kozuki needs a folder for the theme. Set HOME or XDG_CACHE_HOME" }
 }
 
-priv fn run(program: str, folder: str) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+priv fn run(program: str, folder: str, limit: u64) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
     let c = std.sys.command(program)
     c.args = ["run", "--dev", "printer.main"]
     c.cwd = folder.clone()
-    c.timeout_ns = LIMIT
+    c.timeout_ns = limit
     std.sys.Process.run_status(c)?
 }
 
 /// Runs the compiler from `PATH`, or from where its installer puts it.
-priv fn compiled(file: str, folder: str) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { kozuki.Problem } {
+priv fn compiled(file: str, folder: str, limit: u64) -> std.sys.Output needs { std.sys.Env, std.sys.Process } fails { kozuki.Problem } {
     let home = std.sys.Env.var("HOME") ?? ""
     for program in ["blood", "$home/.blood/bin/blood"] {
-        let r = try run(program, folder)
-        if r is .Ok(out) { return out.clone() }
+        let r = try run(program, folder, limit)
+        if r is .Ok(out) && !out.timed_out { return out.clone() }
+        if r is .Err(e) && e.kind is .NotFound { continue }
+        if r is .Err(e) && !(e.kind is .TimedOut) { fail kozuki.Problem { message: "Kozuki can't run $program for $file. Is it allowed to?" } }
+        fail kozuki.Problem { message: "$file takes too long. Does it have a loop that never ends?" }
     }
     fail kozuki.Problem { message: "$file is a program in Blood, and Blood isn't installed. Get it from https://github.com/anomalyco/blood#get-started" }
 }
 
 /// The theme that `text` makes. `file` is its name in messages.
 pub fn theme(file: str, text: str) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
+    theme_within(file, text, LIMIT)?
+}
+
+/// Removes the versions of themes that nobody used for an hour, so `kozuki serve` doesn't leave one for each change.
+priv fn tidy(all: str, folder: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let now = std.sys.Fs.stat(folder)?.modified.ns
+    for e in std.sys.Fs.list(all)? {
+        let old = "$all/${e.name}"
+        if e.name.starts_with("theme-") && std.sys.Fs.stat(old)?.modified.ns + HOUR < now { std.sys.Fs.remove_tree(old)? }
+    }
+}
+
+/// What a theme made the compiler or the program say, for the log of a build. GitHub takes some lines of a log as
+/// commands, and those of a stranger shouldn't be.
+priv fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
+
+priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
     let files = package(text)
     let h = std.hash.Xxh64.new(0)
     for (path, source) in files { h.update(std.bytes.of_str(path)); h.update(std.bytes.of_str(source)) }
-    let folder = "${cache()?}/theme-${h.finish()}"
+    let all = cache()?
+    let folder = "$all/theme-${h.finish()}"
     for (path, source) in files {
         std.sys.Fs.make_dir_all("$folder/${kozuki.text.folder(path)}")?
         std.sys.write_text("$folder/$path", source)?
     }
-    let out = compiled(file, folder)?
-    if out.timed_out { fail kozuki.Problem { message: "$file takes too long. Does it have a loop that never ends?" } }
+    // An old version that stays does no harm.
+    tidy(all, folder) ?? ()
+    let out = compiled(file, folder, limit)?
     if !(out.status is .Code { code: 0 }) {
-        let why = out.stderr.replace("theme/theme.blood", file).trim()
+        let why = quoted(out.stderr.replace("theme/theme.blood", file))
         let hint = if why.contains("service_wiring") || why.contains("capability") { "\n\nA theme can only return a look.Theme. It has no access to files, the network or other programs." } else { "" }
         fail kozuki.Problem { message: "$file has a mistake:\n\n$why$hint" }
     }
@@ -94,6 +121,7 @@ pub fn check(file: str, t: look.Theme) fails { kozuki.Problem } {
     for (name, c) in colours {
         if kozuki.shades.parts(c) is .None { fail kozuki.Problem { message: "$file: $name is \"$c\", which isn't a colour such as \"#cf0a26\"" } }
     }
+    if !kozuki.shades.glows(t.glow) { fail kozuki.Problem { message: "$file: glow is \"${t.glow}\", which is too dark to read the signs and buttons. Take a lighter colour" } }
     for (name, start) in [("at", "vec3 at("), ("reach", "float reach("), ("map", "float map("), ("skin", "vec3 skin(")] {
         if !t.symbol.shader.contains(start) { fail kozuki.Problem { message: "$file: the GLSL of the symbol needs the function $name, which starts with \"$start\"" } }
     }

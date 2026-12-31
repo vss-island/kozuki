@@ -22,7 +22,8 @@ theme = "docs/theme.blood"
 ```
 
 The first colour is that of the whole site, and Kozuki makes all shades from it, for light and dark pages. Whichever
-colour you take, text stays easy to read. The second one is for the page signs and other things that glow.
+colour you take, text stays easy to read. The second one is for the page signs, the
+buttons and other things that glow, so it has to be a light colour.
 
 `kozuki serve` shows each change when you save the file.
 
@@ -98,6 +99,9 @@ They have a bar between them, and a stroke can be empty. The more places and str
 A theme is code that runs where the docs are built, also for a pull request of a stranger. That's why it gets no rights:
 the compiler refuses a theme that reads a file, starts a program or uses the network. All it can do is return a
 `look.Theme`. A theme that takes longer than half a minute stops the build.
+
+This is a limit of the language and not a sandbox, and Blood is young: its compiler may have gaps. So build the pull
+requests of strangers with the `pull_request` event, which gives them no secrets, and never with `pull_request_target`.
 
 ## What you need
 

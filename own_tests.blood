@@ -38,6 +38,35 @@ test "a theme can't reach the computer that builds the docs" {
     }
 }
 
+test "a theme can't ask for the rights of the program that prints it" {
+    provide { std.sys.Host } {
+        let e = said("namespace theme\n\npub fn theme() -> look.Theme needs { std.sys.Stdio } { std.sys.Stdio.write_err(\"hello\") ?? (); look.blood() }\n")
+        assert e.contains("It has no access to files")
+    }
+}
+
+test "a theme that never ends is stopped, and the message says so" {
+    provide { std.sys.Host } {
+        let text = "namespace theme\n\npub fn theme() -> look.Theme {\n    let i: u64 = 0\n    while i < 10 { i = i ^ 1 }\n    look.blood()\n}\n"
+        let e = try { let _ = theme_within("docs/theme.blood", text, 5_000_000_000)?; "" } catch { kozuki.Problem { message } => message, std.sys.IoError { path, .. } => path }
+        assert e.contains("takes too long")
+    }
+}
+
+test "a theme can't give commands to the log of a build" {
+    provide { std.sys.Host } {
+        let e = said("namespace theme\n\npub fn theme() -> look.Theme { std.panic(\"no\\n::error::mine\") }\n")
+        assert e.contains(": :error: :mine")
+        assert !e.contains("::error")
+    }
+}
+
+test "the glow has to be light" {
+    for t in [look.blood(), look.forest(), look.ember(), look.lagoon(), look.cobalt(), look.obsidian(), look.orchid()] { check("x", t)? }
+    let e = try check("x", look.theme("#0b6e8a", "#1a1a1a"))
+    assert e is .Err(p) && p.message.contains("too dark")
+}
+
 test "every built-in symbol passes the check" {
     for name in kozuki.SYMBOLS { check("x", look.blood().showing(kozuki.symbol_named(name)))? }
     let e = try check("x", look.blood().showing(look.stone().signs("M0 0\"/><script>", [])))
