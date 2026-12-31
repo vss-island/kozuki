@@ -12,11 +12,12 @@ pub struct Folders {
 }
 
 /// The folders of a project with its docs in `docs`, in the repository `top`.
-pub fn Folders.of(docs: str, top: str) -> Folders needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn Folders.of(docs: str, top: str) -> Folders needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
     let there = real(std.path.normalize(top))?
     let git = std.path.join(there, ".git")
     // In a worktree or a submodule, a file says where the folder is.
-    let says = std.sys.Fs.read_text(git) catch { _ => "" }
+    let file = std.sys.Fs.exists(git)? && std.sys.Fs.stat(git)?.kind is .File
+    let says = if file { read_text(git, ".git")? } else { "" }
     if says.starts_with("gitdir:") { git = std.path.normalize(std.path.join(there, says[7..says.len()].trim())) }
     Folders { docs: docs.clone(), top: there, git: real(git)? }
 }
@@ -201,7 +202,7 @@ test "regions are cut out, without their marks and indent" {
     assert cut("<!-- #region a -->\nx\n<!-- #endregion -->\ny\n", "a") == .Some(["x"])
 }
 
-priv fn page_with(line: str) -> (str, Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn page_with(line: str) -> (str, Vec<str>) needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
     with_files(line, "start/a.md", Folders.of("/p/docs", "/p")?)?
 }
 

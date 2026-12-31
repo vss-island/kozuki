@@ -254,7 +254,7 @@ pub struct Built {
     pub pages: u64
 }
 
-priv fn read(path: str, shown: str) -> str needs { std.sys.Fs } fails { Problem } {
+pub fn read_text(path: str, shown: str) -> str needs { std.sys.Fs } fails { Problem } {
     try { std.sys.Fs.read_text(path)? } catch {
         std.sys.IoError { .. } => fail Problem { message: "$shown can't be read. Is it there?" },
         std.Malformed { .. } => fail Problem { message: "$shown isn't UTF-8 text" },
@@ -295,17 +295,17 @@ pub fn under(path: str, folder: str) -> bool { path == folder || folder == "/" |
 /// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
 /// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
 pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
-    let c = Config.parse(read(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
+    let c = Config.parse(read_text(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
     let source = std.path.normalize(std.path.join(dir, c.source))
     let (top, folder) = repository(dir)?
     c.folder = folder
-    if !c.theme_file.is_empty() { c.look = kozuki.own.theme(c.theme_file, read(std.path.join(dir, c.theme_file), c.theme_file)?)? }
+    if !c.theme_file.is_empty() { c.look = kozuki.own.theme(c.theme_file, read_text(std.path.join(dir, c.theme_file), c.theme_file)?)? }
     let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
     let (from, target) = (real(source)?, real(out)?)
     if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
         fail Problem { message: "The site can't go to \"$out\". It needs a folder of its own, outside of ${c.source}" }
     }
-    let list = entries(read("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
+    let list = entries(read_text("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
     let site = Site {
         files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new()
         blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
@@ -329,13 +329,13 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     let logo = ""
     if !c.logo.is_empty() {
         if !c.logo.ends_with(".svg") { fail Problem { message: "kozuki.toml: the logo has to be an SVG" } }
-        logo = read("$source/${c.logo}", c.logo)?
+        logo = read_text("$source/${c.logo}", c.logo)?
     }
     let pages: Vec<Page> = []
     let taken: Set<str> = Set.new()
     let folders = Folders.of(source, top)?
     for e in move list {
-        let (text, missing_files) = with_files(read("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
+        let (text, missing_files) = with_files(read_text("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
         let home = url_of(e.file) == "index.html"
         let page = render(move e, text, site, home)
         for why in missing_files { page.broken.push("${page.entry.file}: $why") }
