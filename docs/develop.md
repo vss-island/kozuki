@@ -33,6 +33,9 @@ blood test
 | [`page.blood`](../page.blood) | Turns a page into HTML |
 | [`code.blood`](../code.blood) | Colours code |
 | [`diagram.blood`](../diagram.blood) | Draws diagrams |
+| [`excalidraw.blood`](../excalidraw.blood) | Draws the files of Excalidraw |
+| [`rough.blood`](../rough.blood) | Draws lines and areas as if by hand |
+| [`ink.blood`](../ink.blood) | Draws lines of a pen |
 | [`glyph.blood`](../glyph.blood) | Carves the signs |
 | [`shades.blood`](../shades.blood) | Makes all colours from the few of a theme |
 | [`own.blood`](../own.blood) | Compiles the theme of a project |

@@ -1,0 +1,151 @@
+/// The outline of a line drawn with a pen, thinner where the hand was fast. This follows perfect-freehand step by step,
+/// with the settings of Excalidraw. The notice is in `theme/license.txt`.
+namespace kozuki.ink
+
+@derive(Copy)
+priv struct Dot {
+    priv at: kozuki.rough.P
+    priv pressure: f64
+    /// The direction to the dot before.
+    priv back: kozuki.rough.P
+    priv distance: f64
+    /// The way from the start.
+    priv way: f64
+}
+
+priv const PI: f64 = std.f64.PI + 0.0001
+
+priv fn add(a: kozuki.rough.P, b: kozuki.rough.P, k: f64) -> kozuki.rough.P { kozuki.rough.p(a.x + b.x * k, a.y + b.y * k) }
+
+priv fn side(a: kozuki.rough.P) -> kozuki.rough.P { kozuki.rough.p(a.y, -a.x) }
+
+priv fn dot(a: kozuki.rough.P, b: kozuki.rough.P) -> f64 { a.x * b.x + a.y * b.y }
+
+priv fn apart(a: kozuki.rough.P, b: kozuki.rough.P) -> f64 { std.f64.hypot(a.x - b.x, a.y - b.y) }
+
+priv fn around(a: kozuki.rough.P, c: kozuki.rough.P, angle: f64) -> kozuki.rough.P {
+    let (s, k) = (std.f64.sin(angle), std.f64.cos(angle))
+    let (x, y) = (a.x - c.x, a.y - c.y)
+    kozuki.rough.p(x * k - y * s + c.x, x * s + y * k + c.y)
+}
+
+priv fn between(a: kozuki.rough.P, b: kozuki.rough.P, t: f64) -> kozuki.rough.P { kozuki.rough.p(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t) }
+
+/// The dots that the pen really follows, which are calmer than `points`. A pressure below 0 isn't known.
+priv fn calm(points: Vec<kozuki.rough.P>, pressures: Vec<f64>, size: f64, done: bool) -> Vec<Dot> {
+    let pts: Vec<(kozuki.rough.P, f64)> = []
+    for i in 0..points.len() { pts.push((points[i], if i < pressures.len() { pressures[i] } else { -1.0 })) }
+    if pts.len() == 2 {
+        let (a, b) = (pts[0].0, pts[1].0)
+        pts.truncate(1)
+        for i in 1..5u64 { pts.push((between(a, b, i.to_f64() / 4.0), -1.0)) }
+    }
+    if pts.len() == 1 { pts.push((kozuki.rough.p(pts[0].0.x + 1.0, pts[0].0.y + 1.0), pts[0].1)) }
+    let first = Dot { at: pts[0].0, pressure: if pts[0].1 >= 0.0 { pts[0].1 } else { 0.25 }, back: kozuki.rough.p(1.0, 1.0), distance: 0.0, way: 0.0 }
+    let out: Vec<Dot> = [first]
+    let (prev, way, started) = (first, 0.0f64, false)
+    for i in 1..pts.len() {
+        let last = i == pts.len() - 1
+        let at = if done && last { pts[i].0 } else { between(prev.at, pts[i].0, 0.575) }
+        if at == prev.at { continue }
+        let distance = apart(at, prev.at)
+        way += distance
+        if !last && !started {
+            if way < size { continue }
+            started = true
+        }
+        prev = Dot { at, pressure: if pts[i].1 >= 0.0 { pts[i].1 } else { 0.5 }, back: kozuki.rough.p((prev.at.x - at.x) / distance, (prev.at.y - at.y) / distance), distance, way }
+        out.push(prev)
+    }
+    out[0].back = if out.len() > 1 { out[1].back } else { kozuki.rough.p(0.0, 0.0) }
+    out
+}
+
+/// Pressure as the speed of the pen suggests it.
+priv fn felt(before: f64, distance: f64, size: f64) -> f64 {
+    let speed = std.f64.min(1.0, distance / size)
+    std.f64.min(1.0, before + (1.0 - speed - before) * (speed * 0.275))
+}
+
+priv fn radius_of(size: f64, pressure: f64) -> f64 { size * std.f64.sin((0.5 - 0.6 * (0.5 - pressure)) * std.f64.PI / 2.0) }
+
+/// The outline of the line through `points`. Without `pressures` they come from the speed of the pen. `done` says that
+/// the line ends at its last point.
+pub fn outline(points: Vec<kozuki.rough.P>, pressures: Vec<f64>, width: f64, done: bool) -> Vec<kozuki.rough.P> {
+    let out: Vec<kozuki.rough.P> = []
+    let size = width * 4.25
+    if points.is_empty() || size <= 0.0 { return out }
+    let guess = pressures.is_empty()
+    let dots = calm(points, pressures, size, done)
+    let n = dots.len()
+    let total = dots[n - 1].way
+    let apart_enough = size * 0.5
+    let before = dots[0].pressure
+    for i in 0..std.num.min(n, 10u64) { before = (before + (if guess { felt(before, dots[i].distance, size) } else { dots[i].pressure })) / 2.0 }
+    let radius = radius_of(size, dots[n - 1].pressure)
+    let first: Option<f64> = .None
+    let back = dots[0].back
+    let right: Vec<kozuki.rough.P> = []
+    let (last_left, last_right) = (dots[0].at, dots[0].at)
+    let cornered = false
+    for i in 0..n {
+        let d = dots[i]
+        let last = i == n - 1
+        if !last && total - d.way < 3.0 { continue }
+        let pressure = if guess { felt(before, d.distance, size) } else { d.pressure }
+        radius = std.f64.max(0.01, radius_of(size, pressure))
+        if first is .None { first = .Some(radius) }
+        let next = if last { d.back } else { dots[i + 1].back }
+        let ahead = if last { 1.0 } else { dot(d.back, next) }
+        if dot(d.back, back) < 0.0 && !cornered || ahead < 0.0 {
+            let away = side(back)
+            let t = 0.0f64
+            while t <= 1.0 {
+                last_left = around(add(d.at, away, -radius), d.at, PI * t)
+                last_right = around(add(d.at, away, radius), d.at, PI * -t)
+                out.push(last_left)
+                right.push(last_right)
+                t += 1.0 / 13.0
+            }
+            if ahead < 0.0 { cornered = true }
+            continue
+        }
+        cornered = false
+        if last {
+            out.push(add(d.at, side(d.back), -radius))
+            right.push(add(d.at, side(d.back), radius))
+            continue
+        }
+        let away = side(between(next, d.back, ahead))
+        let (l, r) = (add(d.at, away, -radius), add(d.at, away, radius))
+        if i <= 1 || apart(last_left, l) > apart_enough { out.push(l); last_left = l }
+        if i <= 1 || apart(last_right, r) > apart_enough { right.push(r); last_right = r }
+        before = pressure
+        back = d.back
+    }
+    let start = dots[0].at
+    if n == 1 {
+        // A single dot.
+        let edge = add(start, kozuki.rough.p(std.f64.sqrt(0.5), -std.f64.sqrt(0.5)), first ?? radius)
+        out = []
+        for i in 1..14u64 { out.push(around(edge, start, PI * 2.0 * i.to_f64() / 13.0)) }
+        return out
+    }
+    let end = dots[n - 1].at
+    let tip = add(end, side(kozuki.rough.p(-dots[n - 1].back.x, -dots[n - 1].back.y)), radius)
+    for i in 1..30u64 { out.push(around(tip, end, PI * 3.0 * i.to_f64() / 29.0)) }
+    let i = right.len()
+    while i > 0 { i -= 1; out.push(right[i]) }
+    for i in 1..14u64 { out.push(around(right[0], start, PI * i.to_f64() / 13.0)) }
+    out
+}
+
+test "a line with a pen has two sides, and a dot is round" {
+    let line = outline([kozuki.rough.p(0.0, 0.0), kozuki.rough.p(20.0, 0.0), kozuki.rough.p(60.0, 0.0), kozuki.rough.p(100.0, 0.0)], [], 1.0, true)
+    let (up, down) = (false, false)
+    for q in line { if q.y > 0.5 { up = true }; if q.y < -0.5 { down = true } }
+    assert up && down
+    let round = outline([kozuki.rough.p(5.0, 5.0), kozuki.rough.p(5.0, 5.0)], [], 1.0, false)
+    assert round.len() == 13
+    for q in round { assert std.f64.abs(apart(q, kozuki.rough.p(5.0, 5.0)) - apart(round[0], kozuki.rough.p(5.0, 5.0))) < 0.01 }
+}

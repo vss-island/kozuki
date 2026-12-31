@@ -107,6 +107,7 @@ It runs on Linux and needs `ubuntu-24.04` or newer.
 Everything that GitHub shows: tables, task lists, footnotes and boxes such as `> [!NOTE]`. Also:
 
 - **Diagrams** in a code block with the language `mermaid`. They become pictures when the site is built.
+- **Drawings** of [Excalidraw](https://excalidraw.com), shown like a picture: `![What it shows](images/drawing.excalidraw)`.
 - **Boxes of VitePress:** `::: tip Title` up to a line of `:::`. There are `info`, `tip`, `warning`, `danger` and `details`.
   A box in a list needs the indent of its list item.
 - **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
@@ -129,7 +130,8 @@ blood test
 
 ## License
 
-[MIT](LICENSE). Every site gets a copy of the notices as `kozuki/license.txt`, so you don't have to add anything. The text
+[MIT](LICENSE). Every site gets a copy of the notices as `kozuki/license.txt`, so you don't have to add anything. The font of
+drawings, Excalifont, has a license of its own, which is in there too. The text
 of your documentation stays yours.
 
 The built program also contains parts of Blood, which is under the MIT License too. If you pass the program on, add

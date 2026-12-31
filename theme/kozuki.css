@@ -96,6 +96,14 @@ pre code{font-size:14px;overflow-wrap:normal}
 .diagram{margin:28px 0;padding:20px;background:var(--code);border-radius:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
 .diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:max(min(620px,100%),calc(var(--w)*.8px))}
 @media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
+@font-face{font-family:Excalifont;src:url(excalifont.woff2) format("woff2");font-display:swap}
+.drawing{display:block;margin:28px 0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow-x:auto;scrollbar-width:thin}
+.drawing>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:calc(var(--w)*.6px);overflow:visible}.drawing text{white-space:pre}
+/* Drawings are made for a light page. On a dark one they change as they do in Excalidraw, and photos in them stay. */
+:root[data-theme=dark] .drawing>svg{filter:invert(93%) hue-rotate(180deg)}
+:root[data-theme=dark] .drawing image:not([href^="data:image/svg"]){filter:invert(1) hue-rotate(180deg)}
+@media(prefers-color-scheme:dark){:root:not([data-theme]) .drawing>svg{filter:invert(93%) hue-rotate(180deg)}
+:root:not([data-theme]) .drawing image:not([href^="data:image/svg"]){filter:invert(1) hue-rotate(180deg)}}
 .tabs>[role=tablist]{display:flex;overflow-x:auto;gap:4px;margin-top:24px;scrollbar-width:thin}
 .tab{border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--soft);white-space:nowrap;font-size:15px}
 .tab[aria-selected=true]{background:var(--code);color:var(--pale)}

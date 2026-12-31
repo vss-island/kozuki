@@ -1,7 +1,7 @@
 namespace kozuki
 
 priv fn site_of(files: Vec<str>) -> Site {
-    let s = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs", vitepress: false, tagline: false }
+    let s = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs", vitepress: false, tagline: false }
     for f in files { s.files.insert(f.clone()); s.pages.insert(url_of(f), f.clone()) }
     s.assets.insert("images/a.png")
     s

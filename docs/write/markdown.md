@@ -80,6 +80,31 @@ flowchart LR
     B --> C[Website]
 ```
 
+## Drawings of Excalidraw
+
+Save a drawing of [Excalidraw](https://excalidraw.com) in the folder of the docs, and show it like a picture:
+
+```md
+![Pages and drawings go into Kozuki, which builds your website](../images/drawing.excalidraw)
+```
+
+![Pages and drawings go into Kozuki, which builds your website](../images/drawing.excalidraw.svg)
+
+It keeps its hand-drawn look and becomes part of the page when the site is built. On a dark page its colours change as they
+do in Excalidraw. The search finds the words in it, and the text in brackets describes it to those who can't see it.
+
+These files work:
+
+| File | What to know |
+| --- | --- |
+| `.excalidraw` | What Excalidraw saves. GitHub doesn't show it as a picture. |
+| `.excalidraw.svg`, `.excalidraw.png` | Export the picture with "Embed scene" turned on. GitHub shows it too, and Excalidraw can still open it. |
+
+A link on a shape works on the page. It can be an address, or the path of a page such as `pages.md`, written as in the
+Markdown of the page that shows the drawing. A website inside a drawing isn't loaded, and its address stands there instead.
+
+Chinese, Japanese and Korean text has the font of the reader's computer, not a hand-drawn one.
+
 ## A statement and its result
 
 A `sql` block and the `text` block right after it are shown as one:

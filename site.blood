@@ -44,7 +44,12 @@ priv fn Picture.of(t: look.Theme) -> Picture {
 /// A file of the finished site.
 pub struct File {
     pub path: str
+    /// What is in it, for a font in Base64.
     pub text: str
+}
+
+pub fn File.bytes(f: File) -> Vec<u8> {
+    if f.path.ends_with(".woff2") { std.enc.base64_decode_vec(std.bytes.of_str(f.text), .Standard) ?? [] } else { std.bytes.of_str(f.text) }
 }
 
 /// The name that decides the sign of a page. When the sign it gives is in `taken`, another one is drawn. After 100
@@ -190,7 +195,7 @@ pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
 
 /// The page that a server shows for an address that doesn't exist, whatever folder it is in.
 priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
-    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), blob: "", source: "", vitepress: false, tagline: false }
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), blob: "", source: "", vitepress: false, tagline: false }
     let p = render(Entry { section: "", title: "Page not found", file: "404.md" }, "There is no page at this address. It may have moved, so look for it in the list of pages, or search for it.\n", site, false)
     wrap(c, p, logo, page_main(c, pages, p, ""))
 }
@@ -307,7 +312,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     }
     let list = entries(read("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
     let site = Site {
-        files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new()
+        files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new()
         blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
         source: std.path.join(c.folder, c.source)
         vitepress: c.vitepress
@@ -316,6 +321,10 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     find_assets(source, "", mut site.assets, mut site.others)?
     // The theme makes the site, and isn't a part of it.
     let _ = site.assets.remove(std.path.relative(std.path.normalize(c.source), std.path.normalize(c.theme_file)))
+    for a in site.assets.items_view() {
+        if !kozuki.excalidraw.is_drawing(a) { continue }
+        if kozuki.excalidraw.source(a, std.sys.Fs.read("$source/$a")?) is .Some(drawing) { site.drawings.insert(a.clone(), drawing) }
+    }
     for e in list {
         let url = url_of(e.file)
         if site.pages.lookup(url) is .Some(other) { fail Problem { message: "${e.file} and $other would both become $url. Keep one of them" } }
@@ -361,6 +370,9 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         File { path: "kozuki/license.txt", text: kozuki.theme.LICENSE }
         File { path: "search.json", text: search_index(c, pages) }
     ]
+    let drawn = false
+    for p in pages { if p.html.contains("class=\"drawing\"") || p.intro.contains("class=\"drawing\"") || p.lead.contains("class=\"drawing\"") { drawn = true } }
+    if drawn { files.push(File { path: "kozuki/excalifont.woff2", text: kozuki.theme.HAND }) }
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
     if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(c, pages, logo) }) }
     for given in c.redirects {
@@ -380,7 +392,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
 /// Writes a site. Files that are there from an earlier build and no longer belong to it are left alone.
 pub fn write(b: Built) needs { std.sys.Fs } fails { std.sys.IoError } {
     let made: Set<str> = Set.new()
-    for f in b.files { make_folder(b.out, f.path, mut made)?; std.sys.write_text("${b.out}/${f.path}", f.text)? }
+    for f in b.files { make_folder(b.out, f.path, mut made)?; std.sys.Fs.write("${b.out}/${f.path}", f.bytes())? }
     for a in b.assets {
         make_folder(b.out, a, mut made)?
         let bytes = std.sys.Fs.read("${b.source}/$a")?

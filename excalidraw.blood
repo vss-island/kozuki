@@ -1,0 +1,709 @@
+/// Drawings made with Excalidraw: a `.excalidraw` file becomes a picture in the page, so a reader needs no script for it.
+/// Shapes and arrows are made the way Excalidraw makes them. The notices are in `theme/license.txt`.
+namespace kozuki.excalidraw
+
+/// One thing in a drawing.
+priv struct Item {
+    priv id: str
+    priv kind: str
+    priv x: f64
+    priv y: f64
+    priv width: f64
+    priv height: f64
+    priv angle: f64
+    priv stroke: str
+    priv back: str
+    /// How areas are filled, or empty.
+    priv fill: str
+    priv thick: f64
+    /// `solid`, `dashed` or `dotted`.
+    priv dash: str
+    priv roughness: f64
+    priv opacity: f64
+    priv seed: u64
+    /// The kind of roundness, or 0 for sharp corners, and its radius.
+    priv round: u64
+    priv radius: f64
+    priv points: Vec<kozuki.rough.P>
+    priv pressures: Vec<f64>
+    priv simulate: bool
+    priv done: bool
+    priv elbow: bool
+    /// The ends of an arrow, or empty.
+    priv start: str
+    priv end: str
+    priv text: str
+    priv size: f64
+    priv font: u64
+    priv align: str
+    priv line: f64
+    /// The shape that a text belongs to, or empty.
+    priv holder: str
+    priv frame: str
+    priv name: str
+    /// The picture as a `data:` address.
+    priv image: str
+    /// Which part of a picture is shown, and how large the whole is: x, y, width, height, whole width, whole height.
+    priv crop: Vec<f64>
+    priv flip: (bool, bool)
+    /// Where a click leads, or empty.
+    pub link: str
+}
+
+/// A drawing that has been read.
+pub struct Scene {
+    pub items: Vec<Item>
+    priv back: str
+}
+
+/// The box around everything that has been drawn.
+@derive(Copy)
+priv struct Box {
+    priv left: f64
+    priv top: f64
+    priv right: f64
+    priv bottom: f64
+}
+
+priv fn Box.none() -> Box { Box { left: std.f64.INFINITY, top: std.f64.INFINITY, right: std.f64.NEG_INFINITY, bottom: std.f64.NEG_INFINITY } }
+
+priv fn Box.add(mut b: Box, q: kozuki.rough.P) {
+    b.left = std.f64.min(b.left, q.x)
+    b.top = std.f64.min(b.top, q.y)
+    b.right = std.f64.max(b.right, q.x)
+    b.bottom = std.f64.max(b.bottom, q.y)
+}
+
+priv fn Box.center(b: Box) -> kozuki.rough.P { kozuki.rough.p((b.left + b.right) / 2.0, (b.top + b.bottom) / 2.0) }
+
+// Reading
+
+/// Whether `path` is a file that may hold a drawing.
+pub fn is_drawing(path: str) -> bool {
+    let name = std.text.lower(path)
+    name.ends_with(".excalidraw") || name.ends_with(".excalidraw.svg") || name.ends_with(".excalidraw.png")
+}
+
+/// Each byte as one character, which is how Excalidraw puts data into text.
+priv fn wide(bytes: [u8]) -> str {
+    let out: Vec<u8> = []
+    for b in bytes { if b < 128 { out.push(b) } else { out.push(192 + b / 64); out.push(128 + b % 64) } }
+    std.text.from_utf8(out) ?? ""
+}
+
+/// The scene in what Excalidraw puts into its pictures.
+priv fn unpacked(text: str) -> Option<str> {
+    let .Some(v) = (try std.json.Value.parse(text)).ok() else { return .None }
+    let .Some(encoded) = text_of(v, "encoded") else { return .Some(text.clone()) }
+    let bytes: Vec<u8> = []
+    for c in encoded.chars() {
+        let n: u32 = c
+        if n > 255 { return .None }
+        bytes.push(n.to_u8())
+    }
+    if yes(v, "compressed") {
+        let .Some(done) = (try std.compress.deflate.inflate_zlib(bytes, std.compress.deflate.Options { max_out: 67108864 })).ok() else { return .None }
+        bytes = done
+    }
+    (try std.text.from_utf8(bytes)).ok()
+}
+
+/// The source of the drawing in the file `path`, or nothing when it is an ordinary picture.
+pub fn source(path: str, bytes: Vec<u8>) -> Option<str> {
+    let name = std.text.lower(path)
+    // What isn't text can't be a drawing either, and is reported as one that is broken.
+    if name.ends_with(".excalidraw") { return .Some(std.text.from_utf8_slice(bytes) ?? "") }
+    if name.ends_with(".svg") {
+        let svg = std.text.from_utf8_slice(bytes) ?? ""
+        let (open, close) = ("<!-- payload-start -->", "<!-- payload-end -->")
+        let .Some(from) = (try svg.find(open)).ok() else { return .None }
+        let .Some(to) = (try svg.find_from(close, from)).ok() else { return .None }
+        let coded = svg[from + open.len()..to].trim().clone()
+        let .Some(raw) = (try std.enc.base64_decode_vec(std.bytes.of_str(coded), .Standard)).ok() else { return .None }
+        return unpacked(wide(raw))
+    }
+    let at: u64 = 8
+    while at + 12 <= bytes.len() {
+        let size: u64 = 0
+        for i in 0..4u64 { size = size * 256 + bytes[at + i].to_u64() }
+        if at + 12 + size > bytes.len() { return .None }
+        let body = wide(bytes[at + 4..at + 8 + size])
+        let mark = "tEXtapplication/vnd.excalidraw+json"
+        if body.starts_with(mark) { return unpacked(body[mark.len() + 1..body.len()].clone()) }
+        at += 12 + size
+    }
+    .None
+}
+
+priv fn text_of(v: std.json.Value, key: str) -> Option<str> {
+    if v.get_view(key) is .Some(x) { x.as_str() } else { .None }
+}
+
+/// A number, kept between `low` and `high`.
+priv fn number(v: std.json.Value, key: str, other: f64, low: f64 = -1000000.0, high: f64 = 1000000.0) -> f64 {
+    let n = if v.get_view(key) is .Some(x) { x.as_f64() ?? other } else { other }
+    if std.f64.is_finite(n) { std.f64.clamp(n, low, high) } else { other }
+}
+
+priv fn yes(v: std.json.Value, key: str) -> bool { if v.get_view(key) is .Some(x) { x.as_bool() ?? false } else { false } }
+
+/// A colour, or an empty text when there is nothing to see.
+priv fn colour(v: std.json.Value, key: str, other: str) -> str {
+    let c = text_of(v, key) ?? other
+    let clear = c.len() == 5 && c.starts_with("#") && c.ends_with("0") || c.len() == 9 && c.starts_with("#") && c.ends_with("00")
+    if c == "transparent" || clear { return "" }
+    for i in 0..c.len() {
+        let b = c.byte(i)
+        // Letters, numbers and what `rgb(0, 0, 0)` needs. An address such as `url(...)` isn't a colour.
+        if !std.text.is_ascii_alnum(b) && b != '#' && b != '(' && b != ')' && b != ',' && b != '.' && b != '%' && b != ' ' { return other.clone() }
+    }
+    c
+}
+
+/// The end of an arrow, by its names in older and newer files.
+priv fn head(v: std.json.Value, key: str, other: str) -> str {
+    let .Some(x) = v.get_view(key) else { return other.clone() }
+    let name = x.as_str() ?? ""
+    if name.starts_with("cardinality_") || name.starts_with("crowfoot_") {
+        return if name.ends_with("one_or_many") { "crowfoot_one_or_many" } else if name.ends_with("many") { "crowfoot_many" } else { "crowfoot_one" }
+    }
+    if name == "dot" { "circle" } else { name }
+}
+
+priv fn item(v: std.json.Value, files: Option<view std.json.Value>, nth: u64) -> Item fails { Wrong } {
+    let kind = text_of(v, "type") ?? ""
+    let points: Vec<kozuki.rough.P> = []
+    if v.get_view("points") is .Some(list) {
+        for i in 0..list.len() {
+            let .Some(q) = list.at_view(i) else { continue }
+            let x = if q.at_view(0) is .Some(n) { n.as_f64() ?? 0.0 } else { 0.0 }
+            let y = if q.at_view(1) is .Some(n) { n.as_f64() ?? 0.0 } else { 0.0 }
+            if !(std.f64.abs(x) <= 1000000.0 && std.f64.abs(y) <= 1000000.0) { fail Wrong { why: "it is too large" } }
+            points.push(kozuki.rough.p(x, y))
+        }
+    }
+    let pressures: Vec<f64> = []
+    let simulate = v.get_view("simulatePressure") is .None || yes(v, "simulatePressure")
+    if !simulate {
+        for i in 0..points.len() {
+            let n = if v.get_view("pressures") is .Some(list) { if list.at_view(i) is .Some(x) { x.as_f64() ?? -1.0 } else { -1.0 } } else { -1.0 }
+            pressures.push(std.f64.min(n, 1.0))
+        }
+    }
+    let (round, radius) = if v.get_view("roundness") is .Some(r) { (number(r, "type", 0.0, 0.0, 9.0).to_u64(), number(r, "value", 32.0, 0.0)) }
+        // Files from before 2023 have this instead.
+        else if (text_of(v, "strokeSharpness") ?? "") == "round" { (1u64, 32.0f64) } else { (0u64, 32.0f64) }
+    let back = colour(v, "backgroundColor", "transparent")
+    let fill = text_of(v, "fillStyle") ?? "solid"
+    if fill != "solid" && fill != "cross-hatch" && fill != "zigzag" { fill = "hachure" }
+    let text = (text_of(v, "text") ?? "").replace("\r\n", "\n").replace("\r", "\n")
+    let size = number(v, "fontSize", 20.0, 0.1, 10000.0)
+    let (width, height) = (number(v, "width", 0.0, -100000.0, 100000.0), number(v, "height", 0.0, -100000.0, 100000.0))
+    let rows = text.split("\n").len().to_f64()
+    let image = ""
+    let crop: Vec<f64> = []
+    if kind == "image" {
+        let id = text_of(v, "fileId") ?? ""
+        if files is .Some(all) { if all.get_view(id) is .Some(f) { image = text_of(f, "dataURL") ?? "" } }
+        if !image.starts_with("data:image/") { fail Wrong { why: "a picture in it is missing. Open the drawing in Excalidraw, and save it again when all pictures are there" } }
+        if v.get_view("crop") is .Some(c) && c.is_object() {
+            crop = [number(c, "x", 0.0), number(c, "y", 0.0), number(c, "width", 1.0, 0.001), number(c, "height", 1.0, 0.001), number(c, "naturalWidth", 1.0, 0.001), number(c, "naturalHeight", 1.0, 0.001)]
+        }
+    }
+    let flip = (false, false)
+    if v.get_view("scale") is .Some(s) {
+        flip = (if s.at_view(0) is .Some(n) { (n.as_f64() ?? 1.0) < 0.0 } else { false }, if s.at_view(1) is .Some(n) { (n.as_f64() ?? 1.0) < 0.0 } else { false })
+    }
+    Item {
+        id: text_of(v, "id") ?? "", kind, x: number(v, "x", 0.0), y: number(v, "y", 0.0), width, height, angle: number(v, "angle", 0.0, -100.0, 100.0)
+        stroke: colour(v, "strokeColor", "#1e1e1e"), back: back.clone(), fill: if back.is_empty() { "" } else { fill }
+        thick: number(v, "strokeWidth", 2.0, 0.1, 1000.0), dash: text_of(v, "strokeStyle") ?? "solid", roughness: number(v, "roughness", 1.0, 0.0, 10.0)
+        opacity: number(v, "opacity", 100.0, 0.0, 100.0) / 100.0, seed: number(v, "seed", 0.0, 0.0, 4294967295.0).to_u64() + (if number(v, "seed", 0.0) == 0.0 { nth + 1 } else { 0 })
+        round, radius, points, pressures, simulate, done: if v.get_view("lastCommittedPoint") is .Some(l) { !l.is_null() } else { false }, elbow: yes(v, "elbowed")
+        start: head(v, "startArrowhead", ""), end: head(v, "endArrowhead", "arrow")
+        text, size, font: number(v, "fontFamily", 5.0, 0.0, 99.0).to_u64(), align: text_of(v, "textAlign") ?? "left"
+        line: number(v, "lineHeight", if height > 0.0 { height / rows / size } else { 1.25 }, 0.1, 100.0)
+        holder: text_of(v, "containerId") ?? "", frame: text_of(v, "frameId") ?? "", name: text_of(v, "name") ?? ""
+        image, crop, flip, link: (text_of(v, "link") ?? "").trim().clone()
+    }
+}
+
+priv const KINDS: str = " rectangle diamond ellipse line arrow freedraw text image frame magicframe embeddable iframe "
+
+priv struct Wrong {
+    priv why: str
+}
+
+/// Reads the source of a drawing.
+pub fn read(text: str) -> Result<Scene, str> {
+    let .Some(v) = (try std.json.Value.parse(text)).ok() else { return .Err("it isn't a file of Excalidraw, or it is damaged") }
+    let .Some(list) = v.get_view("elements") else { return .Err("it isn't a file of Excalidraw") }
+    if !list.is_array() { return .Err("it isn't a file of Excalidraw") }
+    let items: Vec<Item> = []
+    for i in 0..list.len() {
+        let .Some(e) = list.at_view(i) else { continue }
+        let kind = text_of(e, "type") ?? ""
+        if yes(e, "isDeleted") || kind == "selection" { continue }
+        if !KINDS.contains(" $kind ") {
+            return .Err("there is no support for \"$kind\" in it")
+        }
+        match try item(e, v.get_view("files"), i) {
+            .Ok(done) => items.push(done.clone()),
+            .Err(w) => return .Err(w.why.clone()),
+        }
+    }
+    if items.is_empty() { return .Err("it is empty") }
+    let back = if v.get_view("appState") is .Some(a) { colour(a, "viewBackgroundColor", "transparent") } else { "" }
+    .Ok(Scene { items, back })
+}
+
+/// The words in a drawing, for the search.
+pub fn Scene.words(s: Scene) -> str {
+    let out: Vec<str> = []
+    for e in s.items { for t in [e.text.clone(), e.name.clone()] { if !t.trim().is_empty() { out.push(t.replace("\n", " ")) } } }
+    std.text.join(out, " ")
+}
+
+// Shapes
+
+/// The radius of the corners of something that is `x` wide or high.
+priv fn corner(e: Item, x: f64) -> f64 {
+    if e.round == 3 && x > e.radius / 0.25 { e.radius } else if e.round > 0 { x * 0.25 } else { 0.0 }
+}
+
+priv fn is_loop(points: Vec<kozuki.rough.P>) -> bool {
+    let n = points.len()
+    n >= 3 && std.f64.hypot(points[0].x - points[n - 1].x, points[0].y - points[n - 1].y) <= 8.0
+}
+
+/// Small things are drawn with more care.
+priv fn care(e: Item) -> f64 {
+    let (most, least) = (std.f64.max(e.width, e.height), std.f64.min(e.width, e.height))
+    let line = e.kind == "line" || e.kind == "arrow"
+    let bends = e.kind != "ellipse" && e.kind != "arrow" && e.kind != "freedraw"
+    if least >= 20.0 && most >= 50.0 || least >= 15.0 && e.round > 0 && bends || line && most >= 50.0 { return e.roughness }
+    std.f64.min(e.roughness / (if most < 10.0 { 3.0 } else { 2.0 }), 2.5)
+}
+
+priv fn pen(e: Item, fill: str) -> kozuki.rough.Pen {
+    let o = kozuki.rough.Pen.new(e.seed, care(e), e.thick, fill)
+    o.twice = e.dash == "solid"
+    o.exact = e.roughness < 2.0
+    o
+}
+
+/// The line around a shape with round corners, or around a rectangle or a diamond with sharp ones.
+priv fn boxed(e: Item) -> Vec<kozuki.rough.Part> {
+    let (w, h) = (e.width, e.height)
+    if e.kind == "diamond" {
+        let (tx, ry) = (std.f64.floor(w / 2.0) + 1.0, std.f64.floor(h / 2.0) + 1.0)
+        let (top, right, bottom, left) = (kozuki.rough.p(tx, 0.0), kozuki.rough.p(w, ry), kozuki.rough.p(tx, h), kozuki.rough.p(0.0, ry))
+        if e.round == 0 { return kozuki.rough.polygon(pen(e, e.fill), [top, right, bottom, left]) }
+        let (v, s) = (corner(e, std.f64.abs(tx)), corner(e, std.f64.abs(ry)))
+        return kozuki.rough.trace(pen(e, e.fill), [
+            .Move(kozuki.rough.p(tx + v, s)), .Line(kozuki.rough.p(w - v, ry - s)), .Curve(right, right, kozuki.rough.p(w - v, ry + s))
+            .Line(kozuki.rough.p(tx + v, h - s)), .Curve(bottom, bottom, kozuki.rough.p(tx - v, h - s))
+            .Line(kozuki.rough.p(v, ry + s)), .Curve(left, left, kozuki.rough.p(v, ry - s))
+            .Line(kozuki.rough.p(tx - v, s)), .Curve(top, top, kozuki.rough.p(tx + v, s))
+        ])
+    }
+    if e.round == 0 { return kozuki.rough.polygon(pen(e, e.fill), [kozuki.rough.p(0.0, 0.0), kozuki.rough.p(w, 0.0), kozuki.rough.p(w, h), kozuki.rough.p(0.0, h)]) }
+    let r = corner(e, std.f64.min(w, h))
+    kozuki.rough.trace(pen(e, e.fill), [
+        .Move(kozuki.rough.p(r, 0.0)), .Line(kozuki.rough.p(w - r, 0.0)), kozuki.rough.lean(kozuki.rough.p(w - r, 0.0), kozuki.rough.p(w, 0.0), kozuki.rough.p(w, r))
+        .Line(kozuki.rough.p(w, h - r)), kozuki.rough.lean(kozuki.rough.p(w, h - r), kozuki.rough.p(w, h), kozuki.rough.p(w - r, h))
+        .Line(kozuki.rough.p(r, h)), kozuki.rough.lean(kozuki.rough.p(r, h), kozuki.rough.p(0.0, h), kozuki.rough.p(0.0, h - r))
+        .Line(kozuki.rough.p(0.0, r)), kozuki.rough.lean(kozuki.rough.p(0.0, r), kozuki.rough.p(0.0, 0.0), kozuki.rough.p(r, 0.0))
+    ])
+}
+
+/// `r` away from `a` towards `b`, along the axis on which they are further apart.
+priv fn beside(a: kozuki.rough.P, b: kozuki.rough.P, r: f64) -> kozuki.rough.P {
+    let (x, y) = (b.x - a.x, b.y - a.y)
+    if std.f64.abs(x) > std.f64.abs(y) { kozuki.rough.p(a.x + (if x > 0.0 { r } else { -r }), a.y) }
+    else { kozuki.rough.p(a.x, a.y + (if y > 0.0 { r } else { -r })) }
+}
+
+/// The line of an arrow that only goes up, down, left and right.
+priv fn elbows(points: Vec<kozuki.rough.P>) -> Vec<kozuki.rough.Op> {
+    let out: Vec<kozuki.rough.Op> = [.Move(points[0])]
+    for i in 1..points.len() - 1 {
+        let (a, b, c) = (points[i - 1], points[i], points[i + 1])
+        let r = std.f64.min(16.0, std.f64.min(std.f64.hypot(c.x - b.x, c.y - b.y), std.f64.hypot(a.x - b.x, a.y - b.y)) / 2.0)
+        let (from, to) = (beside(b, a, r), beside(b, c, r))
+        out.push(.Line(from))
+        out.push(kozuki.rough.lean(from, b, to))
+    }
+    out.push(.Line(points[points.len() - 1]))
+    out
+}
+
+/// The line itself, without what is at its ends.
+priv fn lined(e: Item) -> Vec<kozuki.rough.Part> {
+    let fill = if e.kind == "line" && is_loop(e.points) { e.fill.clone() } else { "" }
+    if e.kind == "arrow" && e.elbow { return kozuki.rough.trace(pen(e, ""), elbows(e.points)) }
+    if e.round > 0 { return kozuki.rough.curve(pen(e, fill), e.points) }
+    if fill.is_empty() { kozuki.rough.path(pen(e, ""), e.points) } else { kozuki.rough.polygon(pen(e, fill), e.points) }
+}
+
+priv fn turned(q: kozuki.rough.P, c: kozuki.rough.P, angle: f64) -> kozuki.rough.P {
+    let (s, k) = (std.f64.sin(angle), std.f64.cos(angle))
+    kozuki.rough.p((q.x - c.x) * k - (q.y - c.y) * s + c.x, (q.x - c.x) * s + (q.y - c.y) * k + c.y)
+}
+
+/// What stands at one end of an arrow. `fill` is the colour of the inside, or empty.
+priv struct Head {
+    priv parts: Vec<kozuki.rough.Part>
+    priv fill: str
+    priv dash: str
+}
+
+/// A pen for the ends of arrows, which are small.
+priv fn calm(e: Item, most: f64, fill: str) -> kozuki.rough.Pen {
+    let o = pen(e, fill)
+    o.roughness = std.f64.min(most, o.roughness)
+    o
+}
+
+priv fn head_of(e: Item, line: Vec<kozuki.rough.Op>, first: bool, back: str) -> Option<Head> {
+    let name = if first { e.start.clone() } else { e.end.clone() }
+    let n = e.points.len()
+    if name.is_empty() || line.len() < 2 { return .None }
+    let at = if first { 1u64 } else { line.len() - 1 }
+    let p0 = match line[at - 1] { .Move(a) | .Line(a) => a, .Curve(_, _, a) => a }
+    let .Curve(p1, p2, p3) = line[at] else { return .None }
+    let tip = if first { p0 } else { p3 }
+    // A place on the line near its end gives the direction.
+    let near = kozuki.rough.on_curve(p3, p2, p1, p0, 0.3)
+    let far = std.f64.hypot(tip.x - near.x, tip.y - near.y)
+    if far == 0.0 { return .None }
+    let (nx, ny) = ((tip.x - near.x) / far, (tip.y - near.y) / far)
+    let (diamond, foot) = (name.starts_with("diamond"), name.starts_with("crowfoot"))
+    let (a, b) = if first { (e.points[0], e.points[1]) } else { (e.points[n - 1], e.points[n - 2]) }
+    let length = std.f64.hypot(a.x - b.x, a.y - b.y)
+    let most = if name == "arrow" { 25.0 } else if diamond { 12.0 } else if foot { 20.0 } else { 15.0 }
+    let size = std.f64.min(most, length * (if diamond { 0.25 } else { 0.5 }))
+    let s = kozuki.rough.p(tip.x - nx * size, tip.y - ny * size)
+    let inside = if name.ends_with("_outline") { back.clone() } else { e.stroke.clone() }
+    let full = if inside.is_empty() { "" } else { "solid" }
+    if name.starts_with("circle") {
+        let d = std.f64.max(size + e.thick - 2.0, 0.1)
+        return .Some(Head { parts: kozuki.rough.ellipse(calm(e, 0.5, full), tip, d, d), fill: inside, dash: "solid" })
+    }
+    let angle = (if name == "bar" { 90.0 } else if name == "arrow" { 20.0 } else { 25.0 }) * std.f64.PI / 180.0
+    if foot {
+        let (l, r) = (turned(tip, s, -angle), turned(tip, s, angle))
+        let parts: Vec<kozuki.rough.Part> = []
+        if name != "crowfoot_one" { for q in [l, r] { for x in kozuki.rough.path(calm(e, 1.0, ""), [q, s]) { parts.push(x.clone()) } } }
+        let (l, r) = (turned(s, tip, -angle), turned(s, tip, angle))
+        if name != "crowfoot_many" { for x in kozuki.rough.path(calm(e, 1.0, ""), [l, r]) { parts.push(x.clone()) } }
+        return .Some(Head { parts, fill: "", dash: if name == "crowfoot_one" { e.dash.clone() } else if e.dash == "dotted" { "tip" } else { "solid" } })
+    }
+    let (l, r) = (turned(s, tip, -angle), turned(s, tip, angle))
+    if name.starts_with("triangle") {
+        return .Some(Head { parts: kozuki.rough.polygon(calm(e, 1.0, full), [tip, l, r, tip]), fill: inside, dash: "solid" })
+    }
+    if diamond {
+        let way = std.f64.max(std.f64.hypot(b.x - tip.x, b.y - tip.y), 0.001)
+        let end = kozuki.rough.p(tip.x + (b.x - tip.x) / way * size * 2.0, tip.y + (b.y - tip.y) / way * size * 2.0)
+        return .Some(Head { parts: kozuki.rough.polygon(calm(e, 1.0, full), [tip, l, end, r, tip]), fill: inside, dash: "solid" })
+    }
+    let parts: Vec<kozuki.rough.Part> = []
+    for q in [l, r] { for x in kozuki.rough.path(calm(e, 1.0, ""), [q, tip]) { parts.push(x.clone()) } }
+    .Some(Head { parts, fill: "", dash: if e.dash == "dotted" { "tip" } else { "solid" } })
+}
+
+// Pictures
+
+/// A drawing on its way into the page.
+priv struct Sheet {
+    priv out: str
+    priv box: Box
+}
+
+/// How the points of a shape become points of the drawing.
+@derive(Copy)
+priv struct Place {
+    priv x: f64
+    priv y: f64
+    priv center: kozuki.rough.P
+    priv angle: f64
+}
+
+priv fn Place.of(q: Place, at: kozuki.rough.P) -> kozuki.rough.P {
+    let t = turned(at, q.center, q.angle)
+    kozuki.rough.p(t.x + q.x, t.y + q.y)
+}
+
+priv fn num(x: f64) -> str {
+    let out = ""
+    std.text.push_f64_trimmed(mut out, x, 2)
+    if out == "-0" { "0" } else { out }
+}
+
+/// Where the shape `e` stands. The middle of a line is that of its points, or of the curve through them.
+priv fn place(e: Item, line: Vec<kozuki.rough.Op>) -> Place {
+    let center = kozuki.rough.p(e.width / 2.0, e.height / 2.0)
+    if !e.points.is_empty() {
+        let b = Box.none()
+        if e.round > 0 && !line.is_empty() && e.kind != "freedraw" { cover(line, .None, mut b) } else { for q in e.points { b.add(q) } }
+        center = b.center()
+    }
+    Place { x: e.x, y: e.y, center, angle: e.angle }
+}
+
+/// Makes `b` so large that `ops` fit in.
+priv fn cover(ops: Vec<kozuki.rough.Op>, at: Option<Place>, mut b: Box) {
+    let last = kozuki.rough.p(0.0, 0.0)
+    for op in ops {
+        let to = match op { .Move(a) | .Line(a) => a, .Curve(_, _, a) => a }
+        if op is .Curve(c, d, z) {
+            for i in 1..12u64 {
+                let q = kozuki.rough.on_curve(last, c, d, z, i.to_f64() / 12.0)
+                b.add(if at is .Some(p) { p.of(q) } else { q })
+            }
+        }
+        b.add(if at is .Some(p) { p.of(to) } else { to })
+        last = to
+    }
+}
+
+priv fn route(ops: Vec<kozuki.rough.Op>) -> str {
+    let out = ""
+    for op in ops {
+        out.push(match op {
+            .Move(a) => "M${num(a.x)} ${num(a.y)}"
+            .Line(a) => "L${num(a.x)} ${num(a.y)}"
+            .Curve(a, b, c) => "C${num(a.x)} ${num(a.y)} ${num(b.x)} ${num(b.y)} ${num(c.x)} ${num(c.y)}"
+        })
+    }
+    out
+}
+
+/// Draws the `parts` of `e` with the colour `fill` inside.
+priv fn put_parts(mut s: Sheet, e: Item, at: Place, parts: Vec<kozuki.rough.Part>, fill: str, dash: str) {
+    // A line that isn't solid is a bit wider, as it is drawn only once.
+    let wide = if e.dash == "solid" { e.thick } else { e.thick + 0.5 }
+    let gaps = match dash {
+        "dashed" => " stroke-dasharray=\"8 ${num(8.0 + e.thick)}\"",
+        "dotted" => " stroke-dasharray=\"1.5 ${num(6.0 + e.thick)}\"",
+        "tip" => " stroke-dasharray=\"1.5 ${num(4.0 + e.thick)}\"",
+        _ => "",
+    }
+    for x in parts {
+        cover(x.ops, .Some(at), mut s.box)
+        let d = route(x.ops)
+        match x.kind {
+            // Where a line crosses itself, Excalidraw leaves the inside empty.
+            .Solid => s.out.push("<path fill=\"$fill\"${if e.kind == "line" { " fill-rule=\"evenodd\"" } else { "" }} d=\"$d\"/>"),
+            .Lines => s.out.push("<path fill=\"none\" stroke=\"$fill\" stroke-width=\"${num(e.thick / 2.0)}\" d=\"$d\"/>"),
+            .Stroke => if !e.stroke.is_empty() { s.out.push("<path fill=\"none\" stroke=\"${e.stroke}\" stroke-width=\"${num(wide)}\"$gaps d=\"$d\"/>") },
+        }
+    }
+}
+
+/// The start of a group that stands at `at`.
+priv fn group(at: Place, opacity: f64, more: str) -> str {
+    let turn = if at.angle == 0.0 { "" } else { " rotate(${num(at.angle * 180.0 / std.f64.PI)} ${num(at.center.x)} ${num(at.center.y)})" }
+    let clear = if opacity == 1.0 { "" } else { " opacity=\"${num(opacity)}\"" }
+    "<g transform=\"translate(${num(at.x)} ${num(at.y)})$turn\"$clear$more>"
+}
+
+/// A font for the page, for the number that Excalidraw has for it: how it is named, how far its letters go up and down,
+/// and what makes it as wide as the one of Excalidraw.
+priv fn font(n: u64) -> (str, f64, f64, str) {
+    match n {
+        2 | 9 => ("Helvetica,Arial,sans-serif", 0.77, 0.23, ""),
+        3 => ("'Geist Mono',ui-monospace,monospace", 0.928, 0.234, " letter-spacing=\"-.014em\""),
+        8 => ("'Geist Mono',ui-monospace,monospace", 0.75, 0.25, " letter-spacing=\"-.05em\""),
+        6 | 10 => ("Geist,system-ui,sans-serif", 1.011, 0.353, ""),
+        7 => ("Anybody,sans-serif", 0.923, 0.22, " font-weight=\"800\" font-stretch=\"condensed\""),
+        _ => ("Excalifont,system-ui,sans-serif", 0.886, 0.374, ""),
+    }
+}
+
+/// Whether the first letters of `text` are written from right to left.
+priv fn leftward(text: str) -> bool {
+    for c in text.chars() {
+        let n: u32 = c
+        if n >= 0x590 && n <= 0x8ff || n >= 0xfb1d && n <= 0xfdff || n >= 0xfe70 && n <= 0xfefc { return true }
+        if std.text.is_alphabetic(c) { return false }
+    }
+    false
+}
+
+priv fn put_text(mut s: Sheet, e: Item, at: Place, opacity: f64) {
+    if e.stroke.is_empty() { return }
+    let (family, up, down, more) = font(e.font)
+    let row = e.size * e.line
+    let first = e.size * up + (row - e.size * (up + down)) / 2.0
+    let back = leftward(e.text)
+    let x = if e.align == "center" { e.width / 2.0 } else if e.align == "right" { e.width } else { 0.0 }
+    let anchor = if e.align == "center" { " text-anchor=\"middle\"" } else if (e.align == "right") != back { " text-anchor=\"end\"" } else { "" }
+    s.out.push(group(at, opacity, " font-family=\"$family\" font-size=\"${num(e.size)}\" fill=\"${e.stroke}\"$anchor${if back { " direction=\"rtl\"" } else { "" }}$more"))
+    let y = first
+    for line in e.text.split("\n") {
+        if !line.trim().is_empty() { s.out.push("<text x=\"${num(x)}\" y=\"${num(y)}\">${kozuki.text.escape(line)}</text>") }
+        y += row
+    }
+    s.out.push("</g>")
+    put_corners(mut s, e, at)
+}
+
+/// Makes room for the whole box of `e`.
+priv fn put_corners(mut s: Sheet, e: Item, at: Place) {
+    let (w, h) = (e.width, e.height)
+    for q in [kozuki.rough.p(0.0, 0.0), kozuki.rough.p(w, 0.0), kozuki.rough.p(0.0, h), kozuki.rough.p(w, h)] { s.box.add(at.of(q)) }
+}
+
+/// Where the middle of an arrow is, which is where its label stands.
+priv fn halfway(e: Item, line: Vec<kozuki.rough.Op>, at: Place) -> kozuki.rough.P {
+    let n = e.points.len()
+    if n % 2 == 1 { return at.of(e.points[n / 2]) }
+    let (a, b) = (e.points[n / 2 - 1], e.points[n / 2])
+    if e.round > 0 && !e.elbow && n > 2 {
+        if line[n / 2 - 1] is .Move(q) | .Curve(_, _, q) { if line[n / 2] is .Curve(c, d, z) { return at.of(kozuki.rough.on_curve(q, c, d, z, 0.5)) } }
+    }
+    at.of(kozuki.rough.p((a.x + b.x) / 2.0, (a.y + b.y) / 2.0))
+}
+
+/// Draws `e` and its `label`. `id` is a name that nothing else in the page has.
+priv fn put(mut s: Sheet, e: Item, label: Option<view Item>, back: str, opacity: f64, id: str) {
+    match e.kind {
+        "rectangle" | "diamond" | "embeddable" | "iframe" => {
+            let (shape, at) = (e.clone(), place(e, []))
+            let frame = e.kind == "embeddable" || e.kind == "iframe"
+            if frame && e.stroke.is_empty() && e.back.is_empty() { shape.back = "#d3d3d3"; shape.fill = "solid"; shape.roughness = 0.0 }
+            s.out.push(group(at, opacity, " stroke-linecap=\"round\""))
+            put_parts(mut s, shape, at, boxed(shape), shape.back, e.dash)
+            s.out.push("</g>")
+            if frame {
+                // Another website isn't loaded into the page. Its address stands there instead.
+                shape.text = if e.link.is_empty() { "Website" } else { e.link.clone() }
+                shape.size = std.f64.max(std.f64.min(e.width / 2.0, e.width / shape.text.len().to_f64()), 1.0)
+                shape.line = e.height / shape.size
+                shape.font = 2
+                shape.align = "center"
+                if e.stroke.is_empty() { shape.stroke = "#1e1e1e" }
+                put_text(mut s, shape, at, opacity)
+            }
+        },
+        "ellipse" => {
+            let at = place(e, [])
+            let o = pen(e, e.fill)
+            o.fitting = 1.0
+            s.out.push(group(at, opacity, " stroke-linecap=\"round\""))
+            put_parts(mut s, e, at, kozuki.rough.ellipse(o, at.center, e.width, e.height), e.back, e.dash)
+            s.out.push("</g>")
+        },
+        "line" | "arrow" => {
+            if e.points.len() < 2 { return }
+            let parts = lined(e)
+            let line = parts[parts.len() - 1].ops.clone()
+            let at = place(e, line)
+            s.out.push(group(at, opacity, " stroke-linecap=\"round\""))
+            let start = s.out.len()
+            put_parts(mut s, e, at, parts, e.back, e.dash)
+            if e.kind == "arrow" {
+                for first in [true, false] { if head_of(e, line, first, back) is .Some(h) { put_parts(mut s, e, at, h.parts, h.fill, h.dash) } }
+            }
+            s.out.push("</g>")
+            if label is .Some(t) {
+                // The line has a gap where the label is.
+                let q = halfway(e, line, at)
+                let all = Box.none()
+                for x in parts { cover(x.ops, .Some(at), mut all) }
+                let (left, top) = (q.x - t.width / 2.0, q.y - t.height / 2.0)
+                let area = "x=\"${num(all.left - 50.0)}\" y=\"${num(all.top - 50.0)}\" width=\"${num(all.right - all.left + 100.0)}\" height=\"${num(all.bottom - all.top + 100.0)}\""
+                let open = group(at, opacity, " stroke-linecap=\"round\"").len()
+                let drawn = s.out[start - open..s.out.len()].clone()
+                s.out = s.out[0..start - open].clone()
+                s.out.push("<mask id=\"$id\" maskUnits=\"userSpaceOnUse\" $area><rect $area fill=\"#fff\"/><rect x=\"${num(left)}\" y=\"${num(top)}\" width=\"${num(t.width)}\" height=\"${num(t.height)}\"/></mask><g mask=\"url(#$id)\">$drawn</g>")
+                put_text(mut s, t, Place { x: left, y: top, center: kozuki.rough.p(t.width / 2.0, t.height / 2.0), angle: 0.0 }, opacity)
+            }
+            return
+        },
+        "freedraw" => {
+            let at = place(e, [])
+            s.out.push(group(at, opacity, ""))
+            if !e.fill.is_empty() && is_loop(e.points) {
+                let inside: Vec<kozuki.rough.Part> = []
+                for x in kozuki.rough.curve(pen(e, e.fill), kozuki.rough.simplify(e.points, 0.75)) { if !(x.kind is .Stroke) { inside.push(x.clone()) } }
+                put_parts(mut s, e, at, inside, e.back, "solid")
+            }
+            let line = kozuki.ink.outline(e.points, e.pressures, e.thick, e.done)
+            let d = ""
+            for i in 0..line.len() {
+                let (a, b) = (line[i], line[(i + 1) % line.len()])
+                s.box.add(at.of(a))
+                d.push("${if i == 0 { "M${num(a.x)} ${num(a.y)}Q" } else { " " }}${num(a.x)} ${num(a.y)} ${num((a.x + b.x) / 2.0)} ${num((a.y + b.y) / 2.0)}")
+            }
+            s.out.push("<path fill=\"${if e.stroke.is_empty() { "none" } else { e.stroke.clone() }}\" d=\"${d}Z\"/></g>")
+        },
+        "text" => put_text(mut s, e, place(e, []), opacity),
+        "image" => {
+            let at = place(e, [])
+            s.out.push(group(at, opacity, ""))
+            let r = corner(e, std.f64.min(e.width, e.height))
+            if r > 0.0 { s.out.push("<clipPath id=\"$id\"><rect width=\"${num(e.width)}\" height=\"${num(e.height)}\" rx=\"${num(r)}\"/></clipPath><g clip-path=\"url(#$id)\">") }
+            let (fx, fy) = e.flip
+            if fx || fy { s.out.push("<g transform=\"translate(${if fx { num(e.width) } else { "0" }} ${if fy { num(e.height) } else { "0" }}) scale(${if fx { "-1" } else { "1" }} ${if fy { "-1" } else { "1" }})\">") }
+            let size = "width=\"${num(e.width)}\" height=\"${num(e.height)}\" preserveAspectRatio=\"none\""
+            let href = kozuki.text.escape(e.image)
+            if e.crop.is_empty() { s.out.push("<image $size href=\"$href\"/>") }
+            else { s.out.push("<svg $size viewBox=\"${num(e.crop[0])} ${num(e.crop[1])} ${num(e.crop[2])} ${num(e.crop[3])}\"><image width=\"${num(e.crop[4])}\" height=\"${num(e.crop[5])}\" preserveAspectRatio=\"none\" href=\"$href\"/></svg>") }
+            if fx || fy { s.out.push("</g>") }
+            if r > 0.0 { s.out.push("</g>") }
+            s.out.push("</g>")
+            put_corners(mut s, e, at)
+        },
+        _ => {
+            let at = place(e, [])
+            let name = if !e.name.is_empty() { e.name.clone() } else if e.kind == "frame" { "Frame" } else { "AI Frame" }
+            s.out.push("${group(at, opacity, "")}<text y=\"-8\" font-family=\"Helvetica,Arial,sans-serif\" font-size=\"14\" fill=\"#767676\">${kozuki.text.escape(name)}</text><rect width=\"${num(e.width)}\" height=\"${num(e.height)}\" rx=\"8\" fill=\"none\" stroke=\"#bbb\" stroke-width=\"2\"/></g>")
+            put_corners(mut s, e, at)
+            s.box.add(at.of(kozuki.rough.p(0.0, -20.0)))
+        },
+    }
+    if label is .Some(t) { put_text(mut s, t, place(t, []), opacity) }
+}
+
+/// The drawing as an SVG. `id` is a name that nothing else in the page has, `about` is HTML that describes the drawing for
+/// those who can't see it, and `links` says whether parts of it can be links.
+pub fn Scene.svg(s: Scene, id: str, about: str, links: bool) -> str {
+    let sheet = Sheet { out: "", box: Box.none() }
+    let places: Map<str, u64> = Map.new()
+    for i in 0..s.items.len() { places.insert(s.items[i].id.clone(), i) }
+    let labels: Map<str, u64> = Map.new()
+    for i in 0..s.items.len() { if s.items[i].kind == "text" && places.contains(s.items[i].holder) { labels.insert(s.items[i].holder.clone(), i) } }
+    for i in 0..s.items.len() {
+        let e: view Item = s.items[i]
+        if e.kind != "frame" && e.kind != "magicframe" { continue }
+        sheet.out.push("<clipPath id=\"$id-f$i\">${group(place(e, []), 1.0, "").replace("<g ", "<rect width=\"${num(e.width)}\" height=\"${num(e.height)}\" rx=\"8\" ").replace(">", "/>")}</clipPath>")
+    }
+    let linked = false
+    // Websites lie on top of everything else.
+    for top in [false, true] {
+        for i in 0..s.items.len() {
+            let e: view Item = s.items[i]
+            if (e.kind == "embeddable" || e.kind == "iframe") != top { continue }
+            if e.kind == "text" && places.contains(e.holder) { continue }
+            let frame = places.lookup(e.frame)
+            let opacity = e.opacity * (if frame is .Some(f) { s.items[f].opacity } else { 1.0 })
+            let label: Option<view Item> = if labels.lookup(e.id) is .Some(t) { .Some(s.items[t]) } else { .None }
+            let link = links && !e.link.is_empty()
+            if frame is .Some(f) { sheet.out.push("<g clip-path=\"url(#$id-f$f)\">") }
+            if link { sheet.out.push("<a href=\"${kozuki.text.escape(e.link)}\">"); linked = true }
+            put(mut sheet, e, label, s.back, opacity, "$id-$i")
+            if link { sheet.out.push("</a>") }
+            if frame is .Some(_) { sheet.out.push("</g>") }
+        }
+    }
+    let b = sheet.box
+    if b.left > b.right { b = Box { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 } }
+    let (w, h) = (num(std.f64.ceil(b.right - b.left + 20.0)), num(std.f64.ceil(b.bottom - b.top + 20.0)))
+    // A white drawing takes the colour of the page.
+    let back = if s.back.is_empty() || std.text.lower(s.back) == "#ffffff" || s.back == "#fff" || s.back == "white" { "" } else { ";background:${s.back}" }
+    let role = if linked { "group" } else { "img" }
+    "<svg role=\"$role\" aria-label=\"${if about.is_empty() { kozuki.text.escape(s.words()) } else { about.clone() }}\" width=\"$w\" height=\"$h\" viewBox=\"${num(b.left - 10.0)} ${num(b.top - 10.0)} $w $h\" style=\"--w:$w$back\">${sheet.out}</svg>"
+}
