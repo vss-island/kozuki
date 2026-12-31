@@ -1,0 +1,241 @@
+/// What the docs use beyond plain Markdown, turned into Markdown and HTML before a page is read:
+/// footnotes, and boxes and tabs between lines of `:::`.
+namespace kozuki
+
+/// The source of a page, ready for the Markdown parser.
+pub struct Prepared {
+    pub text: str
+    /// What a person has to fix.
+    pub wrong: Vec<str>
+}
+
+/// Whether lines are inside a fenced code block, where nothing is changed.
+@derive(Copy)
+priv struct Fence {
+    priv mark: u8
+    priv len: u64
+}
+
+/// Reads one line and says whether it belongs to a code block, its fences included.
+priv fn in_code(mut f: Fence, line: str) -> bool {
+    let t = line.trim()
+    let n: u64 = 0
+    if !t.is_empty() && (t.byte(0) == '`' || t.byte(0) == '~') {
+        while n < t.len() && t.byte(n) == t.byte(0) { n += 1 }
+    }
+    if f.len == 0 {
+        // A line such as ```x``` is code inside a text.
+        if n < 3 || (t.byte(0) == '`' && t[n..t.len()].contains("`")) { return false }
+        f.mark = t.byte(0)
+        f.len = n
+        return true
+    }
+    if n >= f.len && n == t.len() && t.byte(0) == f.mark { f.len = 0 }
+    true
+}
+
+priv struct Note {
+    priv name: str
+    /// The lines of the note, without their indent.
+    priv lines: Vec<str>
+    /// Its number on the page, or 0 while nothing refers to it.
+    priv number: u64
+}
+
+/// The name of the footnote that `line` defines, and what follows it.
+priv fn definition(line: str) -> Option<(str, str)> {
+    if !line.starts_with("[^") { return .None }
+    let end = line.find("]:") ?? 0
+    if end < 3 { return .None }
+    let name = line[2..end].clone()
+    if name.contains(" ") || name.contains("]") { return .None }
+    .Some((name, line[end + 2..line.len()].trim().clone()))
+}
+
+/// `line` without up to four spaces, or `None` when it has no indent.
+priv fn unindent(line: str) -> Option<str> {
+    if line.starts_with("\t") { return .Some(line[1..line.len()].clone()) }
+    let n: u64 = 0
+    while n < 4 && n < line.len() && line.byte(n) == ' ' { n += 1 }
+    if n < 2 { .None } else { .Some(line[n..line.len()].clone()) }
+}
+
+/// Takes the footnotes out of `lines`.
+priv fn take_notes(lines: Vec<str>, mut notes: Vec<Note>) -> Vec<str> {
+    let out: Vec<str> = []
+    let fence = Fence { mark: 0, len: 0 }
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i += 1
+        if in_code(mut fence, line) { out.push(line); continue }
+        let .Some((name, first)) = definition(line) else { out.push(line); continue }
+        let note = Note { name, lines: [first], number: 0 }
+        let blank = false
+        while i < lines.len() {
+            let next = lines[i].clone()
+            if next.trim().is_empty() { blank = true; i += 1; note.lines.push(""); continue }
+            if unindent(next) is .Some(rest) { note.lines.push(rest) }
+            else if blank || definition(next) is .Some(_) { break }
+            else { note.lines.push(next) }
+            blank = false
+            i += 1
+        }
+        notes.push(note)
+        out.push("")
+    }
+    out
+}
+
+/// `line` with a small number in place of each `[^name]` that has a note, outside of `code`.
+priv fn refer(line: str, mut notes: Vec<Note>, mut last: u64) -> str {
+    if !line.contains("[^") { return line.clone() }
+    let out = ""
+    let i: u64 = 0
+    while i < line.len() {
+        let b = line.byte(i)
+        if b == '`' {
+            // Code ends with as many marks as it starts with.
+            let n = i
+            while n < line.len() && line.byte(n) == '`' { n += 1 }
+            let marks = line[i..n].clone()
+            let end = line.find_from(marks, n) ?? line.len()
+            let to = if end == line.len() { n } else { end + marks.len() }
+            out.push(line[i..to])
+            i = to
+            continue
+        }
+        if b == '[' && line[i..line.len()].starts_with("[^") {
+            let end = line.find_from("]", i) ?? line.len()
+            if end < line.len() {
+                let name = line[i + 2..end].clone()
+                let found = false
+                for note in mut notes {
+                    if note.name != name { continue }
+                    found = true
+                    let id = kozuki.text.anchor(name)
+                    let back = ""
+                    if note.number == 0 { last += 1; note.number = last; back = " id=\"note-$id-back\"" }
+                    out.push("<sup><a href=\"#note-$id\"$back>${note.number}</a></sup>")
+                }
+                if found { i = end + 1; continue }
+            }
+        }
+        let n = i + 1
+        while n < line.len() && line.byte(n) != '`' && line.byte(n) != '[' { n += 1 }
+        out.push(line[i..n])
+        i = n
+    }
+    out
+}
+
+/// The class and the name of a box, by the first word after `:::`.
+priv fn box_of(kind: str) -> Option<(str, str)> {
+    match kind {
+        "info" | "note" => .Some(("note", "Note")),
+        "tip" => .Some(("tip", "Tip")),
+        "important" => .Some(("important", "Important")),
+        "warning" => .Some(("warning", "Warning")),
+        "danger" | "caution" => .Some(("caution", "Caution")),
+        _ => .None,
+    }
+}
+
+/// Turns the source of a page into Markdown that the parser knows.
+pub fn prepare(source: str) -> Prepared {
+    let wrong: Vec<str> = []
+    let given: Vec<str> = []
+    for line in source.lines() { given.push(line.clone()) }
+    if given.len() > 0 && given[0].trim() == "---" {
+        wrong.push("settings between lines of --- aren't read. Put them in kozuki.toml")
+    }
+    let notes: Vec<Note> = []
+    let lines = take_notes(given, mut notes)
+    let last: u64 = 0
+    let out = ""
+    let open: Vec<str> = []
+    let fence = Fence { mark: 0, len: 0 }
+    for line in lines {
+        if in_code(mut fence, line) { out.push("$line\n"); continue }
+        if line.starts_with(":::") {
+            let from: u64 = 3
+            while from < line.len() && line.byte(from) == ':' { from += 1 }
+            let rest = line[from..line.len()].trim().clone()
+            if rest.is_empty() {
+                let end = open.pop() ?? ""
+                if end.is_empty() { wrong.push("a line of ::: ends a box that never starts") }
+                else { out.push("\n$end\n\n") }
+                continue
+            }
+            let space = rest.find(" ") ?? rest.len()
+            let kind = rest[0..space].clone()
+            let title = rest[space..rest.len()].trim().clone()
+            if kind == "code-group" {
+                out.push("\n<div class=\"tabs\">\n\n")
+                open.push("</div>")
+            } else if kind == "details" {
+                let name = if title.is_empty() { "Details" } else { title }
+                out.push("\n<details><summary>${kozuki.text.escape(name)}</summary>\n\n")
+                open.push("</details>")
+            } else if box_of(kind) is .Some((class, name)) {
+                let shown = if title.is_empty() { name } else { title }
+                out.push("\n<blockquote class=\"$class\">\n\n**$shown**\n\n")
+                open.push("</blockquote>")
+            } else {
+                wrong.push("there is no box called \"$kind\"")
+            }
+            continue
+        }
+        out.push("${refer(line, mut notes, mut last)}\n")
+    }
+    if !open.is_empty() { wrong.push("a box that starts with ::: never ends") }
+    for note in notes { if note.number == 0 { wrong.push("nothing refers to the footnote \"${note.name}\"") } }
+    if last > 0 {
+        out.push("\n<div class=\"notes\">\n\n")
+        for n in 1..last + 1 {
+            for note in notes {
+                if note.number != n { continue }
+                let id = kozuki.text.anchor(note.name)
+                let lead = "$n. "
+                let pad = if lead.len() == 3 { "   " } else { "    " }
+                let count = note.lines.len()
+                while count > 1 && note.lines[count - 1].is_empty() { count -= 1 }
+                out.push("$lead<span id=\"note-$id\"></span>${note.lines[0]}")
+                for i in 1..count { out.push(if note.lines[i].is_empty() { "\n" } else { "\n$pad${note.lines[i]}" }) }
+                out.push(" <a class=\"back\" href=\"#note-$id-back\" aria-label=\"Back to the text\"></a>\n")
+            }
+        }
+        out.push("\n</div>\n")
+    }
+    Prepared { text: out, wrong }
+}
+
+test "footnotes become a list at the end" {
+    let p = prepare("A[^one] and B[^2], again[^one], `[^2]` and [^gone].\n\n[^2]: Two.\n[^one]: One\n  goes on.\n\n    Also this.\n\nEnd\n")
+    assert p.wrong.is_empty()
+    assert p.text.contains("A<sup><a href=\"#note-one\" id=\"note-one-back\">1</a></sup>")
+    assert p.text.contains("again<sup><a href=\"#note-one\">1</a></sup>, `[^2]` and [^gone].")
+    assert p.text.contains("1. <span id=\"note-one\"></span>One\n   goes on.\n\n   Also this. <a class=\"back\"")
+    assert p.text.contains("2. <span id=\"note-2\"></span>Two. <a")
+    assert p.text.contains("\nEnd\n")
+}
+
+test "code blocks stay as they are" {
+    let source = "````md\n```\n[^a]: x\n::: tip\n```\n````\n"
+    assert prepare(source).text == source
+}
+
+test "boxes and tabs" {
+    let p = prepare("::: tip Use `x`\nText\n:::\n\n::: code-group\n:::\n")
+    assert p.wrong.is_empty()
+    assert p.text.contains("<blockquote class=\"tip\">\n\n**Use `x`**\n\nText\n\n</blockquote>")
+    assert p.text.contains("<div class=\"tabs\">")
+}
+
+test "what can't be read is reported" {
+    assert prepare("---\ntitle: x\n---\n").wrong.len() == 1
+    assert prepare("::: tip\nText\n").wrong[0].contains("never ends")
+    assert prepare(":::\n").wrong[0].contains("never starts")
+    assert prepare("::: odd\n").wrong[0].contains("odd")
+    assert prepare("[^a]: Unused\n").wrong[0].contains("\"a\"")
+}

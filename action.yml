@@ -1,0 +1,46 @@
+name: Kozuki
+description: Builds the documentation website of a repository that has a kozuki.toml
+inputs:
+  directory:
+    description: The folder with kozuki.toml
+    default: .
+outputs:
+  path:
+    description: The folder with the finished site
+    value: ${{ steps.build.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: source
+      shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}
+      run: |
+        # The program only changes with its source, so the cache is named after that.
+        cd "$SOURCE"
+        echo "key=$(cat ./*.blood package.lock | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+        echo "version=$(sed -n 's/.*toolchain: "\(.*\)".*/\1/p' package.blood)" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.kozuki/bin
+        key: kozuki-${{ runner.os }}-${{ runner.arch }}-${{ steps.source.outputs.key }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        SOURCE: ${{ github.action_path }}
+        VERSION: ${{ steps.source.outputs.version }}
+      run: |
+        curl -fsSL "https://raw.githubusercontent.com/anomalyco/blood/v$VERSION/tools/install/install.sh" -o "$RUNNER_TEMP/install-blood.sh"
+        sh "$RUNNER_TEMP/install-blood.sh" --version "$VERSION"
+        mkdir -p ~/.kozuki/bin
+        cd "$SOURCE"
+        "$HOME/.blood/bin/blood" build -o "$HOME/.kozuki/bin/kozuki"
+    - id: build
+      shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        out=$(~/.kozuki/bin/kozuki build "$DIRECTORY")
+        echo "$out"
+        echo "path=${out#Wrote * pages to }" >> "$GITHUB_OUTPUT"

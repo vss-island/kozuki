@@ -1,0 +1,35 @@
+/// Diagrams: a block of `mermaid` becomes a drawing in the page, so a reader needs no script for it.
+namespace kozuki.diagram
+
+priv fn style() -> mermaid.Style {
+    let s = mermaid.Style.dark()
+    s.text = color.from_rgba_u32(0xffe3dfff)
+    s.muted = color.from_rgba_u32(0xe3a9a9ff)
+    s.surface = color.from_rgba_u32(0x240309ff)
+    s.surface_border = color.from_rgba_u32(0x8b2a37ff)
+    s.node_fill = color.from_rgba_u32(0x43101aff)
+    s.node_border = color.from_rgba_u32(0xc9f5ffff)
+    s.line = color.from_rgba_u32(0xff8d86ff)
+    s.cluster_fill = color.from_rgba_u32(0x43101a80)
+    s.cluster_border = color.from_rgba_u32(0x8b2a37ff)
+    s.label_bg = color.from_rgba_u32(0x240309e6)
+    s
+}
+
+/// The drawing of `source`, or what is wrong with it.
+pub fn figure(source: str) -> Result<str, str> {
+    try {
+        let svg = mermaid.render_svg_bare(source, style())?
+        .Ok("<figure class=\"diagram\" tabindex=\"0\">$svg</figure>\n")
+    } catch {
+        mermaid.Error.Empty => .Err("it is empty"),
+        mermaid.Error.UnsupportedDiagram { header, .. } => .Err("there is no support for \"$header\""),
+        mermaid.Error.Syntax { line, message, .. } => .Err("line $line: $message"),
+        mermaid.Error.LimitExceeded { line, .. } => .Err("line $line: it is too large"),
+    }
+}
+
+test "a flowchart is drawn, and a mistake is reported" {
+    assert figure("flowchart TB\n  A[One] --> B[Two]\n") is .Ok(f) && f.contains("<svg") && f.contains("One")
+    assert figure("nonsense\n") is .Err(_)
+}

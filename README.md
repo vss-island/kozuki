@@ -31,10 +31,15 @@ repo = "https://github.com/vss-island/poneglyph"         # for links to files ou
 source = "docs"                                          # the folder with SUMMARY.md; this is the default
 out = "site"                                             # this is the default
 logo = "images/symbol.svg"                               # an SVG inside the source folder
+base = "/poneglyph/"                                     # where the site is on its server, for a 404 page
+anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
 [[action]]                                               # the buttons of the home page
 label = "Build your first ledger"
 page = "start/first-ledger.md"
+
+[redirect]                                               # old addresses that lead to a page
+"introduction.html" = "index.md"
 ```
 
 `SUMMARY.md` lists the pages in order. Headings start a section, and `index.md` is the home page.
@@ -51,10 +56,39 @@ As in mdBook, a `README.md` is the index of its folder:
 - [Build your first ledger](start/first-ledger.md)
 ```
 
-The home page starts with a picture. It takes the place of the first heading and of any HTML that `index.md` has before
-its first section.
+The home page starts with a picture, the title and the first paragraph of `index.md`. What else comes before its first
+section stands right below the picture, and every section gets a band of its own.
+
+Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 
 All other HTML in the Markdown is passed on as it is, so build only docs that you trust.
+
+## Publish it
+
+The action of this repository builds the site, so a workflow only has to publish it:
+
+```yaml
+steps:
+  - uses: actions/checkout@v7
+  - uses: vss-island/kozuki@main                         # better: the full SHA of a commit
+    id: docs
+  - uses: actions/upload-pages-artifact@v5
+    with:
+      path: ${{ steps.docs.outputs.path }}
+```
+
+It runs on Linux and needs `ubuntu-24.04` or newer.
+
+## What Markdown can do
+
+Everything that GitHub shows: tables, task lists, footnotes and boxes such as `> [!NOTE]`. Also:
+
+- **Diagrams** in a code block with the language `mermaid`. They become pictures when the site is built.
+- **Boxes of VitePress:** `::: tip Title` up to a line of `:::`. There are `info`, `tip`, `warning`, `danger` and `details`.
+- **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
+  <code>```json [config.json]</code>.
+
+[The example](example/docs/guides/write.md) shows most of it.
 
 ## Change the theme
 
@@ -68,6 +102,5 @@ blood test
 ## Not here yet
 
 - A server that shows changes while you write
-- Footnotes (`[^1]`)
 - Colours that a project chooses itself
 - Fonts that are part of the site: they come from Google Fonts

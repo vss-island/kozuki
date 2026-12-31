@@ -17,6 +17,22 @@ pub fn anchor(heading: str) -> str {
     if out.is_empty() { "section" } else { out }
 }
 
+/// The anchor of a heading, made the way VitePress makes it.
+pub fn vitepress_anchor(heading: str) -> str {
+    let out = ""
+    let gap = false
+    for c in std.text.lower(heading.trim()).chars() {
+        let n: u32 = c
+        let ascii = n < 128 && !std.text.is_alphanumeric(c)
+        if ascii || n == 0x201c || n == 0x201d || n == 0x2018 || n == 0x2019 { gap = true; continue }
+        if gap && !out.is_empty() { out.push("-") }
+        else if out.is_empty() && n >= '0' && n <= '9' { out.push("_") }
+        gap = false
+        out.push_char(c)
+    }
+    out
+}
+
 /// `s` with each `%20` and the like as the character it stands for, or as it is when that isn't text.
 pub fn decode(s: str) -> str {
     let out = ""
@@ -74,6 +90,12 @@ test "anchors match those of mdBook" {
     assert anchor("Überblick") == "überblick"
     assert anchor("日本語 の 本") == "日本語-の-本"
     assert anchor("::") == "section"
+}
+
+test "anchors match those of VitePress" {
+    assert vitepress_anchor("`log_file_touch`") == "log-file-touch"
+    assert vitepress_anchor("GUI apps can't find npx?") == "gui-apps-can-t-find-npx"
+    assert vitepress_anchor("2. Start") == "_2-start"
 }
 
 test "links between folders" {

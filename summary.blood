@@ -34,7 +34,7 @@ pub fn entries(summary: str) -> Vec<Entry> fails { Problem } {
         // The name of a file can hold brackets of its own.
         let name_end = t.find_from(".md)", at) ?? t.len()
         let close = if name_end < t.len() { name_end + 3 } else { t.find_from(")", at) ?? t.len() }
-        let title = t[open + 1..at].clone()
+        let title = t[open + 1..at].clone().replace("`", "")
         let file = std.path.normalize(kozuki.text.decode(t[at + 2..close].clone()))
         // A page without a file is a draft in mdBook.
         if at + 2 == close { continue }

@@ -26,7 +26,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 /* home */
 #k-hero{position:relative;height:clamp(600px,calc(100svh - 64px),980px);background:radial-gradient(circle at 68% 45%,#ff5a4a,#cf0a26 32%,#4a0412 80%);color:#fff;overflow:hidden;display:grid;align-items:center}
 #k-stone{position:absolute;inset:0;width:100%;height:100%;display:block}
-#k-hero>div{position:relative;padding-inline:max(20px,6vw);width:min(760px,60vw)}
+#k-hero>div{position:relative;padding-inline:max(20px,6vw);width:min(760px,60vw)}#k-hero p{text-wrap:pretty;text-shadow:0 1px 18px #4a0412}
 #k-hero h1{font-size:clamp(44px,5.5vw,100px);font-weight:850;font-stretch:135%;margin:0 0 22px;line-height:.95;letter-spacing:-.035em}
 #k-hero p{font-size:clamp(18px,1.5vw,22px);line-height:1.5;max-width:30em;margin:0 0 30px}
 .go{display:flex;flex-wrap:wrap;gap:12px}
@@ -35,7 +35,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .go a:hover{transform:translateY(-2px)}
 @media(min-width:941px){.start:not(:has(>:nth-child(2))){grid-template-columns:minmax(0,1fr)}}
 .start{background:var(--deep);color:#ffe8e4;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(24px,5vw,80px);align-items:center;padding:clamp(32px,5vw,72px) max(20px,6vw)}
-.start figure{margin:0}.start blockquote{margin:0;padding:0;border:0;background:none;color:inherit;font-size:18px}
+.start figure{margin:0}.start blockquote:not([class]){margin:0;padding:0;border:0;background:none;color:inherit;font-size:18px}.start blockquote[class]{margin:0;background:#43101a}.start a{color:var(--ice)}.start>p{margin:0}
 .start blockquote strong{color:var(--ice)}
 #k-bands section{padding:clamp(48px,7vw,112px) max(20px,6vw);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:28px clamp(28px,5vw,80px)}
 #k-bands h2{font-size:clamp(30px,3.3vw,50px);margin:0}
@@ -46,7 +46,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 #k-bands section:nth-child(1) .body>p{margin:44px 0 0}
 #k-bands section:nth-child(2){background:var(--red);color:#fff}
 #k-bands section:nth-child(2) .body{font-size:clamp(18px,1.7vw,23px);line-height:1.55}
-#k-bands section:nth-child(2) a{color:#fff}
+#k-bands section:nth-child(2) a{color:#fff}#k-bands section:nth-child(2) th{color:#ffe3df;border-color:#fff}#k-bands section:nth-child(2) td{border-color:#ffffff70}#k-bands section:nth-child(2) li::marker{color:#fff}
 #k-bands section:nth-child(4n){background:var(--panel)}
 footer{background:var(--deep);color:#ffe8e4;padding:40px max(20px,6vw);display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center}
 footer a{color:var(--ice)}footer span{margin-right:auto}
@@ -69,7 +69,7 @@ footer a{color:var(--ice)}footer span{margin-right:auto}
 #k-cols{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:clamp(24px,4vw,64px);padding:40px clamp(20px,4.5vw,72px) 80px}
 #k-art{max-width:780px;width:100%}
 #k-art>p,#k-art>ul,#k-art>ol{max-width:70ch}
-#k-art :is(h2,h3,h4) a{color:inherit;text-decoration:none}#k-art :is(h2,h3,h4) a:hover{text-decoration:underline}img{max-width:100%}.right{text-align:right}.center{text-align:center}.left{text-align:left}
+#k-art :is(h2,h3,h4) a{color:inherit;text-decoration:none}#k-art :is(h2,h3,h4) a:hover{text-decoration:underline}img,video{max-width:100%;height:auto}video{border-radius:14px}.right{text-align:right}.center{text-align:center}.left{text-align:left}
 .filter{width:100%;height:48px;padding:0 16px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:16px Geist,sans-serif}.none{color:var(--soft)}
 #k-art h2{font-size:27px;margin:64px 0 16px}#k-art h3{font-size:20px;margin:40px 0 12px}
 #k-art>:first-child{margin-top:0}
@@ -78,6 +78,7 @@ li{margin:.4em 0}li::marker{color:var(--red)}
 code{font:.88em var(--mono);overflow-wrap:anywhere}
 :not(pre)>code{background:var(--panel);padding:.15em .38em;border-radius:5px}
 #k-bands section:nth-child(4n) :not(pre)>code{background:var(--bg)}
+:is(.start,#k-bands section:nth-child(2)) :not(pre)>code{background:#0000003d;color:inherit}
 blockquote{margin:28px 0;padding:18px 22px;background:var(--panel);border-radius:12px}blockquote p{margin:0}blockquote p+p{margin-top:10px}
 .note,.tip,.important{border-left:4px solid var(--link)}.warning,.caution{border-left:4px solid var(--red)}:is(.note,.tip,.important,.warning,.caution)>p:first-child{font-family:var(--disp)}
 .code{margin:24px 0;background:#240309;color:#ffe3df;border-radius:14px;overflow:hidden}
@@ -89,6 +90,18 @@ pre code{font-size:14px;overflow-wrap:normal}
 .res{background:#c9f5ff;color:#1b0409;padding-top:18px;scrollbar-color:#5f98a5 transparent}
 .err{color:#ff9c94;font-weight:600}.res .err{color:#b10019}
 .code i{font-style:normal}.k{color:#ff8d86;font-weight:500}.s,.add{color:#c9f5ff}.del{color:#ff8d86}.n{color:#ffc9a8}.c{color:#c08487}.f,.t{color:#ffd9d2}
+.diagram{margin:28px 0;padding:20px;background:#240309;border-radius:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#8b2a37 transparent}
+.diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:min(620px,100%)}
+@media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
+.tabs>[role=tablist]{display:flex;overflow-x:auto;gap:4px;margin-top:24px;scrollbar-width:thin}
+.tab{border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--soft);white-space:nowrap;font-size:15px}
+.tab[aria-selected=true]{background:#240309;color:#ffe3df}
+.tabs.on .code{margin-top:0;border-top-left-radius:0}.tabs.on figcaption>span{visibility:hidden}
+details{margin:24px 0}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary:before{content:"+";width:1.3em;color:var(--red);font-weight:700}[open]>summary:before{content:"−"}
+.notes{margin-top:56px;padding-top:12px;border-top:1px solid var(--line);font-size:15px;color:var(--soft)}
+sup{line-height:0;font-size:.75em}sup a{padding:6px 3px;text-decoration:none}.back{text-decoration:none;padding:4px 6px}.back:after{content:"↩\fe0e"}
+:is(sup a,li>span):target{outline:2px solid var(--link);outline-offset:3px;border-radius:3px}
+.source{margin:56px 0 0;font-size:15px}.source a{color:var(--soft)}
 .scroll{overflow-x:auto;margin:24px 0}
 table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.5}
 th{text-align:left;font-weight:600;color:var(--soft);padding:10px 20px 10px 0;border-bottom:2px solid var(--red)}

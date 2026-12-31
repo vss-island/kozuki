@@ -30,6 +30,8 @@ pub struct Page {
     /// Every anchor of the page.
     pub anchors: Vec<str>
     pub links: Vec<Link>
+    /// Links to files outside of the docs, counted from the top of the repository.
+    pub outside: Vec<Link>
     /// The words of the page, for the search.
     pub words: str
     pub broken: Vec<str>
@@ -43,10 +45,16 @@ pub struct Site {
     pub pages: Map<str, str>
     /// Other files of the source folder, such as pictures. They are copied as they are.
     pub assets: Set<str>
+    /// Everything else that is there: Markdown that isn't a page, and folders. It is shown in the repository.
+    pub others: Set<str>
     /// The address that files outside the docs have, without a slash at the end, or empty.
     pub blob: str
     /// The source folder, counted from the top of the repository.
     pub source: str
+    /// Whether anchors are made the way VitePress makes them, and not mdBook.
+    pub vitepress: bool
+    /// Whether the settings have a text for the picture of the home page, so its first paragraph stays below.
+    pub tagline: bool
 }
 
 priv struct Writer {
@@ -55,6 +63,8 @@ priv struct Writer {
     priv home: bool
     priv in_section: bool
     priv titled: bool
+    /// How many quotes and lists are open.
+    priv depth: u64
     priv waiting: Option<kozuki.code.Block>
     priv used: Set<str>
 }
@@ -109,6 +119,15 @@ priv fn note_ids(mut p: Page, html: str) {
     }
 }
 
+/// The page that a link to `file` means, or an empty text. The ending can be missing, as VitePress has it.
+priv fn page_at(site: Site, file: str) -> str {
+    if site.files.contains(file) { return file.clone() }
+    for path in [file.clone(), "$file.html", "$file/index.html", if file == "." { "index.html" } else { "" }] {
+        if site.pages.lookup(path) is .Some(page) { return page.clone() }
+    }
+    ""
+}
+
 /// The address that `dest` has on the site. A link to another page is noted, so that it can be checked.
 priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
     if has_scheme(dest) { return dest.clone() }
@@ -122,8 +141,9 @@ priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
         p.links.push(Link { to: p.entry.file.clone(), anchor, written: dest.clone() })
         return dest.clone()
     }
-    let file = std.path.normalize(std.path.join(kozuki.text.folder(p.entry.file), path))
-    let page = if site.files.contains(file) { file.clone() } else { site.pages.lookup(file) ?? "" }
+    let base = if path.starts_with("/") { "" } else { kozuki.text.folder(p.entry.file) }
+    let file = std.path.normalize(std.path.join(base, if path.starts_with("/") { path[1..path.len()].clone() } else { path.clone() }))
+    let page = page_at(site, file)
     if !page.is_empty() {
         let href = kozuki.text.link_between(p.url, url_of(page))
         href.push(tail)
@@ -135,9 +155,10 @@ priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
         href.push(tail)
         return href
     }
-    if file.starts_with("..") && !site.blob.is_empty() {
+    if (file.starts_with("..") || site.others.contains(file)) && !site.blob.is_empty() {
         let at = std.path.normalize(std.path.join(site.source, file))
         if !at.starts_with("..") {
+            if file.starts_with("..") { p.outside.push(Link { to: at.clone(), anchor: "", written: dest.clone() }) }
             let href = "${site.blob}/${kozuki.text.encode(at)}"
             href.push(tail)
             return href
@@ -232,7 +253,7 @@ priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inl
     let text = if own.is_empty() { source } else { source[0..end] }
     let o = Inline { html: "", words: "", images: 0 }
     inlines.parse(text) { ev => put_inline(mut w.page, site, mut o, ev) }
-    let name = if own.is_empty() { kozuki.text.anchor(o.words) } else { own }
+    let name = if !own.is_empty() { own } else if site.vitepress { kozuki.text.vitepress_anchor(o.words) } else { kozuki.text.anchor(o.words) }
     let id = name.clone()
     let n: u64 = 0
     while !w.used.insert(id.clone()) { n += 1; id = "$name-$n" }
@@ -315,7 +336,16 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
     if event is .Code { info, text: span } {
         let b = kozuki.code.Block {
             lang: kozuki.code.lang_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
+            name: kozuki.code.name_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
             text: std.text.from_utf8_slice(span.slice(text)) ?? ""
+        }
+        if b.lang == "mermaid" {
+            settle(mut w, .None)
+            match kozuki.diagram.figure(b.text) {
+                .Ok(drawing) => w.page.html.push(drawing),
+                .Err(why) => w.page.broken.push("${w.page.entry.file}: a diagram can't be drawn: $why"),
+            }
+            return
         }
         w.page.words.push(" ${b.text} ")
         if w.waiting is .Some(first) && kozuki.code.answers(first, b) {
@@ -328,10 +358,11 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
     }
     settle(mut w, .None)
     match event {
-        .Quote { count } => for _ in 0..count { w.page.html.push("<blockquote>") },
-        .EndQuote { count } => for _ in 0..count { w.page.html.push("</blockquote>\n") },
+        .Quote { count } => { w.depth += count; for _ in 0..count { w.page.html.push("<blockquote>") } },
+        .EndQuote { count } => { w.depth -= count; for _ in 0..count { w.page.html.push("</blockquote>\n") } },
         .Item { kind, position, task } => {
             if position is .First { .. } {
+                w.depth += 1
                 match kind {
                     .Bullet => w.page.html.push("<ul>\n"),
                     .Ordered { start } => if start == 1 { w.page.html.push("<ol>\n") } else { w.page.html.push("<ol start=\"$start\">\n") },
@@ -346,6 +377,7 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
         },
         .EndItem => w.page.html.push("</li>\n"),
         .EndList { kind, count } => {
+            w.depth -= count
             for _ in 0..count { w.page.html.push(if kind is .Bullet { "</li></ul>\n" } else { "</li></ol>\n" }) }
         },
         .Heading { level, text: span } => put_heading(mut w, site, level, span.slice(text), mut inlines),
@@ -353,15 +385,13 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
             let o = Inline { html: "", words: "", images: 0 }
             inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, mut o, ev) }
             w.page.words.push("${o.words} ")
-            if w.home && !w.in_section && w.page.lead.is_empty() { w.page.lead = o.html; return }
+            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.page.lead.is_empty() { w.page.lead = o.html; return }
             put_note(mut w, mut o)
             if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
             else if !o.html.is_empty() { w.page.html.push("<p>${o.html}</p>\n") }
         },
         .Rule => w.page.html.push("<hr>\n"),
         .Raw { text: span } => {
-            // The picture of the home page takes the place of what a project drew there itself.
-            if w.home && !w.in_section { return }
             let html = std.text.from_utf8_slice(span.slice(text)) ?? ""
             note_ids(mut w.page, html)
             w.page.html.push(html)
@@ -379,11 +409,13 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let url = url_of(entry.file)
     let w = Writer {
         page: Page {
-            entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], words: "", broken: []
+            entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
         }
-        home, in_section: false, titled: false, waiting: .None, used: Set.new()
+        home, in_section: false, titled: false, depth: 0, waiting: .None, used: Set.new()
     }
-    md.parse_events(source, .Gfm) { batch, mut inlines =>
+    let ready = prepare(source)
+    for why in ready.wrong { w.page.broken.push("${w.page.entry.file}: $why") }
+    md.parse_events(ready.text, .Gfm) { batch, mut inlines =>
         for at in 0..batch.events.len() { put_block(mut w, site, batch, at, mut inlines) }
     }
     settle(mut w, .None)
