@@ -56,6 +56,7 @@ test "links in a drawing lead to pages and are checked" {
 test "what isn't a colour or a picture stays out of the page" {
     let p = drawn_on(BOX.replace("#a5d8ff", "url(https://example.com/x)"), SHOWN)
     assert p.broken.is_empty() && !p.html.contains("url(")
+    assert !drawn_on(BOX.replace("#a5d8ff", "a".repeat(65)), SHOWN).html.contains("aaaa")
     let image = r##"{"id":"i","type":"image","x":0,"y":0,"width":9,"height":9,"fileId":"gone"}"##
     assert drawn_on(image, SHOWN).broken[0].contains("a picture in it is missing")
 }

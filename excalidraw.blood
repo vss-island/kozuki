@@ -152,7 +152,8 @@ priv fn colour(v: std.json.Value, key: str, other: str) -> str {
     let c = text_of(v, key) ?? other
     let clear = c.len() == 5 && c.starts_with("#") && c.ends_with("0") || c.len() == 9 && c.starts_with("#") && c.ends_with("00")
     if c == "transparent" || clear { return "" }
-    if std.text.lower(c).contains("url(") { return other.clone() }
+    // A colour can be repeated many times, so it has to be short.
+    if c.len() > 64 || std.text.lower(c).contains("url(") { return other.clone() }
     for i in 0..c.len() {
         let b = c.byte(i)
         // Letters, numbers and what `rgb(0, 0, 0)` needs.
