@@ -12,15 +12,22 @@ The Kozuki are the family that carved the poneglyphs, and passed the craft down 
 - **A broken link stops the build,** and so does a link to a heading that doesn't exist.
 - **It reads the `SUMMARY.md` of mdBook** and keeps its addresses and anchors, so existing links go on working.
 
-## Build a site
+## Install
 
 You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.28 and Clang 16 or newer.
 
 ```sh
-blood build -o kozuki
-./kozuki build example      # writes example/site
-./kozuki check example      # only looks for mistakes
-./kozuki serve example      # shows it at http://localhost:3000 while you write
+git clone https://github.com/vss-island/kozuki && cd kozuki
+mkdir -p ~/.local/bin
+blood build -o ~/.local/bin/kozuki
+```
+
+`~/.local/bin` has to be in your `PATH`. Then try it on the example:
+
+```sh
+kozuki build example      # writes example/site
+kozuki check example      # only looks for mistakes
+kozuki serve example      # shows it at http://localhost:3000 while you write
 ```
 
 `kozuki serve` loads an open page again when you save a change. If the change has a mistake, the page says what it is.
