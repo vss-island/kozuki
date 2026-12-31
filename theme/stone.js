@@ -178,7 +178,7 @@ c=mix(c,vec3(1.,.80,.70),smoothstep(.335,.330,r)*(.72+.28*smoothstep(-.1,.45,d.y
 float x=d.x/d.z;float m=.035+.055*sin(x*3.1+1.)+.03*sin(x*7.3)+.012*sin(x*19.);c=mix(c,vec3(.62,.03,.075),smoothstep(.003,-.003,d.y-m*.8));
 float m2=.012+.05*sin(x*2.3+4.)+.018*sin(x*11.);return tint(mix(c,vec3(.36,.012,.045),smoothstep(.003,-.003,d.y-m2*.8)));}
 float sweep(float y){return exp(-sq((y-mod(T*.55,6.)+2.4)*3.2));}
-vec3 rock(vec3 p,vec3 d,vec3 n,float gr){float fr=pow(1.-max(dot(n,-d),0.),3.);
+vec3 rock(vec3 p,vec3 d,vec3 n,float gr){float fr=pow(1.-clamp(dot(n,-d),0.,1.),3.);
 vec3 c=vec3(.085,.012,.022)*(.75+.35*gr);c+=vec3(.42,.035,.05)*max(dot(n,normalize(vec3(-.55,.55,-.6))),0.);c+=vec3(.9,.16,.12)*max(dot(n,normalize(vec3(.3,.25,1.))),0.)*.7;
 c=tint(c);c+=sky(reflect(d,n))*fr*.65;return c*(.7+.3*smoothstep(-1.6,1.4,p.y));}
 vec3 etch(vec3 c,float g,float t,float glow){float w=.0016*t+.002,on=smoothstep(w,-w,g);c=mix(c,G*glow,on);return c+HALO*exp(-max(g,0.)*24.)*.22*glow*(1.-on);}
