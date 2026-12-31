@@ -55,6 +55,11 @@ address = "https://vsslog.dev/poneglyph/"               # where the site is, for
 image = "images/preview.png"                             # a picture that chats show with a link
 anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
+version = "2.0"                                          # the version that the docs are about
+
+[versions]                                               # older ones, each with its tag or branch
+"1.0" = "v1.0"
+
 [[action]]                                               # the buttons of the home page
 label = "Build your first ledger"
 page = "start/first-ledger.md"

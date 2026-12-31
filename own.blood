@@ -37,10 +37,10 @@ priv fn package(text: str) -> Vec<(str, str)> {
 }
 
 /// Where files that can be made again go.
-priv fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
+pub fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
     if std.sys.Env.var("XDG_CACHE_HOME") is .Some(c) && !c.is_empty() { return "$c/kozuki" }
     if std.sys.Env.var("HOME") is .Some(h) && !h.is_empty() { return "$h/.cache/kozuki" }
-    fail kozuki.Problem { message: "Kozuki needs a folder for the theme. Set HOME or XDG_CACHE_HOME" }
+    fail kozuki.Problem { message: "Kozuki needs a folder for files that it makes. Set HOME or XDG_CACHE_HOME" }
 }
 
 priv fn run(program: str, folder: str, limit: u64) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {

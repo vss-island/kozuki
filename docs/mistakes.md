@@ -14,6 +14,8 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
 | `kozuki.toml: address has to be the whole address` | Begin with `https://` and end with a slash |
 | `kozuki.toml: there is no picture …` | Put the `image` inside the docs, and write its path from there |
+| `Git has no tag, branch or commit called "…" here` | Fetch it with `git fetch --tags`, or correct the name under `[versions]` |
+| `kozuki.toml: version … would go to the same folder as …` | Give the version or the folder in your docs another name |
 | `kozuki.toml: there is no symbol "…"`, or no theme | Pick one from the list in the message. [What they look like](settings.md#symbols-and-themes) |
 | `… has a mistake`, with the name of your theme | Correct the line that the message names. [How to write a theme](write/theme.md) |
 | `… is a program in Blood, and Blood isn't installed` | [Install Blood](https://github.com/anomalyco/blood#get-started). Only a theme of your own needs it |

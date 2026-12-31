@@ -43,6 +43,17 @@ runs:
         mkdir -p ~/.kozuki/bin
         cd "$SOURCE"
         "$HOME/.blood/bin/blood" build -o "$HOME/.kozuki/bin/kozuki"
+    - shell: bash
+      env:
+        DIRECTORY: ${{ inputs.directory }}
+      run: |
+        # Older versions of the docs come from tags and branches, which a checkout leaves out.
+        cd "$DIRECTORY"
+        if grep -Eq '^[[:space:]]*\[versions\]' kozuki.toml; then
+          depth=()
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then depth=(--depth 1); fi
+          git fetch --quiet "${depth[@]}" --tags origin '+refs/heads/*:refs/remotes/origin/*'
+        fi
     - id: build
       shell: bash
       env:

@@ -1,0 +1,77 @@
+namespace kozuki
+
+/// A repository whose docs changed after version 1.
+priv fn with_history(p: str) needs { std.sys.Fs, std.sys.Process } fails { Problem, std.sys.IoError } {
+    let git = ["git", "-c", "user.name=t", "-c", "user.email=t@x.test", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"]
+    let steps: Vec<Vec<str>> = [["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "one"], ["tag", "v1"]]
+    std.sys.Fs.make_dir_all("$p/docs/start")?
+    std.sys.write_text("$p/kozuki.toml", "title = 'O'\n")?
+    std.sys.write_text("$p/docs/SUMMARY.md", "# S\n\n[Home](index.md)\n\n- [A](start/a.md)\n- [Gone](gone.md)\n")?
+    std.sys.write_text("$p/docs/index.md", "# O\n\nOne.\n")?
+    std.sys.write_text("$p/docs/start/a.md", "# A\n\nOld words. [No](no.md) [Code](../../a.rs) ![P](../../p.png) $$\\foo$$\n\n<<< ../../a.rs\n")?
+    std.sys.write_text("$p/docs/gone.md", "# Gone\n\nIt was here.\n")?
+    std.sys.write_text("$p/docs/x.txt", "old")?
+    std.sys.write_text("$p/a.rs", "fn old() {}\n")?
+    std.sys.write_text("$p/p.png", "")?
+    for s in steps {
+        let args = git.to_vec()
+        for a in s { args.push(a.clone()) }
+        if said(p, args)? is .None { fail Problem { message: "git ${std.text.join(s, " ")}" } }
+    }
+    std.sys.write_text("$p/kozuki.toml", "title = 'O'\nrepo = 'https://github.com/o/o'\naddress = 'https://x.test/o/'\nversion = '2'\n[versions]\n'1' = 'v1'\n")?
+    std.sys.write_text("$p/docs/SUMMARY.md", "# S\n\n[Home](index.md)\n\n- [A](start/a.md)\n- [New](new.md)\n")?
+    std.sys.write_text("$p/docs/start/a.md", "# A\n\nNew words.\n")?
+    std.sys.write_text("$p/docs/new.md", "# New\n")?
+    std.sys.write_text("$p/a.rs", "fn new() {}\n")?
+}
+
+priv fn text_of(b: Built, path: str) -> str {
+    for f in b.files { if f.path == path { return f.text.clone() } }
+    ""
+}
+
+priv fn mistake(dir: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    try { let _ = build(dir)?; "" } catch { Problem { message } => message, std.sys.IoError { path, .. } => "io $path" }
+}
+
+test "older versions come out of Git" {
+    provide { std.sys.Host } {
+        let all = std.sys.temp_dir()
+        let p = "$all/kozuki-test-${std.sys.Fs.temp_seed(all).1}"
+        with_history(p)?
+        let b = build(p)?
+        assert b.pages == 6
+        let old = text_of(b, "1/start/a.html")
+        assert old.contains("Old words.") && old.contains("fn") && old.contains("old")
+        assert text_of(b, "start/a.html").contains("New words.")
+        // Mistakes in it are said, and shown as they were written.
+        assert b.notes.len() == 1 && b.notes[0].contains("Version 1") && b.notes[0].contains("no.md") && old.contains("<code>$$\\foo$$</code>")
+        // It shares the files of the theme, and has its own search.
+        assert old.contains("href=\"../../kozuki/kozuki.css") && old.contains("data-root=\"../\"")
+        assert text_of(b, "1/search.json").contains("Gone") && !text_of(b, "search.json").contains("Gone")
+        // Its links stay in it, and those to the repository lead to its tag.
+        assert old.contains("https://github.com/o/o/blob/v1/a.rs") && old.contains("/blob/v1/docs/start/a.md")
+        assert old.contains("https://github.com/o/o/raw/v1/p.png")
+        // Each page leads to the same page of the other version, or to its home page.
+        assert old.contains("<a href=\"../../start/a.html\">2 <small>") && old.contains("Read this page for 2")
+        assert text_of(b, "start/a.html").contains("<a href=\"../1/start/a.html\">1</a>")
+        assert text_of(b, "new.html").contains("<a href=\"1/index.html\">1</a>")
+        assert text_of(b, "1/gone.html").contains("<a href=\"../index.html\">Go to 2</a>")
+        assert text_of(b, "404.html").contains("<a href=\"/o/1/index.html\">1</a>")
+        // Search engines get the newest one.
+        assert old.contains("rel=\"canonical\" href=\"https://x.test/o/start/a.html\"")
+        assert text_of(b, "1/gone.html").contains("rel=\"canonical\" href=\"https://x.test/o/1/gone.html\"")
+        assert !text_of(b, "sitemap.xml").contains("/1/") && text_of(b, "1/sitemap.xml").is_empty()
+        let found = false
+        for a in b.assets { if a.path == "1/x.txt" { found = true; assert std.sys.Fs.read_text(a.from)? == "old" } }
+        assert found
+        std.sys.Fs.make_dir_all("$p/docs/1")?
+        std.sys.write_text("$p/docs/1/y.txt", "")?
+        assert mistake(p).contains("same folder as 1/y.txt")
+        std.sys.write_text("$p/kozuki.toml", "title = 'O'\nversion = '2'\n[versions]\n'1' = '--output=x'\n")?
+        assert mistake(p).contains("no tag, branch or commit")
+        let commit = said(p, ["git", "rev-parse", "v1"])? ?? "none"
+        std.sys.Fs.remove_tree("${kozuki.own.cache()?}/version-$commit")?
+        std.sys.Fs.remove_tree(p)?
+    }
+}

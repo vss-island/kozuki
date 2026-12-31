@@ -1,0 +1,88 @@
+/// The docs of older versions, which come out of Git.
+namespace kozuki
+
+priv const MINUTES: u64 = 300_000_000_000
+
+/// Runs a program in the folder `top`, and gives what it printed. `None` when it says no.
+priv fn said(top: str, args: Vec<str>) -> Option<str> needs { std.sys.Process } fails { Problem, std.sys.IoError } {
+    let c = std.sys.command("env")
+    c.args = args.clone()
+    c.cwd = top.clone()
+    c.timeout_ns = MINUTES
+    let out = std.sys.Process.run_status(c)?
+    if out.status is .Code { code: 127 } { fail Problem { message: "Kozuki needs Git for the [versions] in kozuki.toml. Install it" } }
+    if out.status is .Code { code: 0 } { .Some(out.stdout.trim().clone()) } else { .None }
+}
+
+/// A folder with all files of the repository `top` as they were at `v`. A commit never changes, so the folder is kept
+/// for the next build.
+pub fn files_at(top: str, v: Version) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
+    let commit = ""
+    // A branch that was only fetched has the name of its server in front.
+    for at in [v.at.clone(), "origin/${v.at}"] {
+        if commit.is_empty() { commit = said(top, ["git", "rev-parse", "--verify", "--quiet", "--end-of-options", "$at^{commit}"])? ?? "" }
+    }
+    if commit.is_empty() {
+        fail Problem { message: "Git has no tag, branch or commit called \"${v.at}\" here. Is it fetched? Try git fetch --tags" }
+    }
+    let all = kozuki.own.cache()?
+    let folder = "$all/version-$commit"
+    if std.sys.Fs.exists(folder)? { return folder }
+    std.sys.Fs.make_dir_all(all)?
+    // Another build may do the same right now, so the files get their name when all are there.
+    let part = "$all/part-${commit[0..12]}-${std.sys.Fs.temp_seed(all).1}"
+    let index = "GIT_INDEX_FILE=$part.index"
+    let done = said(top, [index.clone(), "git", "read-tree", commit])? is .Some(_)
+        && said(top, [index, "git", "checkout-index", "--all", "--prefix=$part/"])? is .Some(_)
+    std.sys.Fs.remove("$part.index") ?? ()
+    if !done { fail Problem { message: "Git can't give the files of \"${v.at}\"" } }
+    std.sys.Fs.make_dir_all(part)?
+    std.sys.Fs.rename(part, folder) ?? ()
+    if !std.sys.Fs.exists(folder)? { fail Problem { message: "its files can't be kept in $all" } }
+    folder
+}
+
+/// Whether `name` can be a folder in an address.
+pub fn is_version_name(name: str) -> bool {
+    if name.is_empty() || name.starts_with(".") { return false }
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !std.text.is_ascii_alnum(b) && b != '.' && b != '-' && b != '_' { return false }
+    }
+    true
+}
+
+/// The address of the page `p` in the version `e`, or of its home page when it has no such page.
+priv fn way(c: Config, p: Page, e: Edition) -> str {
+    let to = "${e.folder}${kozuki.text.encode(if e.pages.contains(p.url) { p.url } else { "index.html" })}"
+    if p.url == "404.html" { return "${c.base}$to" }
+    kozuki.text.escape("${if c.edition.is_empty() { "" } else { "../" }}${kozuki.text.to_root(p.url)}$to")
+}
+
+/// The list of versions at the top of a page.
+pub fn version_menu(c: Config, p: Page) -> str {
+    if c.version.is_empty() { return "" }
+    if c.editions.len() < 2 { return "<span id=\"k-ver\">${kozuki.text.escape(c.version)}</span>\n" }
+    let links = ""
+    let here = ""
+    for e in c.editions {
+        let name = kozuki.text.escape(e.name)
+        let now = e.folder == c.edition
+        if now { here = name.clone() }
+        links.push("<a href=\"${way(c, p, e)}\"${if now { " aria-current=\"true\"" } else { "" }}>$name${if e.folder.is_empty() { " <small>newest</small>" } else { "" }}</a>")
+    }
+    "<details id=\"k-ver\"><summary aria-label=\"Version $here. Choose another\">$here<svg class=\"i\"><path d=\"m5 8 5 5 5-5\"/></svg></summary><nav aria-label=\"Versions\">$links</nav></details>\n"
+}
+
+/// What the pages of an older version say first.
+pub fn version_note(c: Config, p: Page) -> str {
+    if c.edition.is_empty() || c.editions.is_empty() { return "" }
+    let newest: view Edition = c.editions[0]
+    let words = if newest.pages.contains(p.url) { "Read this page for" } else { "Go to" }
+    "<p id=\"k-old\">This is about version ${kozuki.text.escape(c.edition[0..c.edition.len() - 1].clone())}. <a href=\"${way(c, p, newest)}\">$words ${kozuki.text.escape(newest.name)}</a></p>\n"
+}
+
+test "names of versions are safe in an address" {
+    for good in ["1.0", "v2", "2024-11_a"] { assert is_version_name(good) }
+    for bad in ["", ".git", "a/b", "a b", "é", "\"x"] { assert !is_version_name(bad) }
+}

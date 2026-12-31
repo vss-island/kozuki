@@ -16,6 +16,7 @@ misspelled one can't go unnoticed.
 | `address` | none | The whole address of the site, such as `"https://vsslog.dev/poneglyph/"`. [What it is for](publish.md#help-others-find-your-pages) |
 | `image` | none | A PNG or JPEG inside the source folder that chats show with a link. It needs an `address` |
 | `base` | the folder in `address` | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
+| `version` | none | The name of the version that the docs are about, shown at the top. See [older versions](#older-versions) |
 | `anchors` | `"mdbook"` | How headings get their addresses. `"vitepress"` makes them the way VitePress does |
 
 ## Symbols and themes
@@ -67,6 +68,32 @@ When a page moves, `[redirect]` sends visitors of its old address to the new pag
 ```
 
 The old address is on the left, and a page from `SUMMARY.md` on the right.
+
+## Older versions
+
+Readers who still use an older version of your project can read its docs too. Name today's version, and give each older one
+a tag or a branch of Git:
+
+```toml
+version = "2.0"
+
+[versions]
+"1.0" = "v1.0"
+"0.9" = "old-docs"
+```
+
+The newest docs stay where they are, and version 1.0 goes to the folder `1.0/` of the site. A menu at the top leads to the
+same page in another version, or to the home page of that version if it has no such page.
+
+- An older version has its own pages and pictures, its own search, and code [from the files](write/markdown.md#code-from-a-file)
+  as they were. It gets the look and the settings of today.
+- Its pages say that they are about an older version. Search engines are sent to the newest one.
+- Nobody can correct the past, so a mistake such as a broken link doesn't stop the build. Kozuki lists those it finds.
+- The version needs a `SUMMARY.md` in the docs folder. If its `kozuki.toml` names another `source`, Kozuki looks there.
+- Kozuki needs Git for this. It keeps the files of each version in `~/.cache/kozuki`, which you can delete at any time.
+
+The [action](publish.md#the-action) fetches tags and branches itself. For a commit, set `fetch-depth: 0` at
+`actions/checkout`.
 
 ## A whole file
 
