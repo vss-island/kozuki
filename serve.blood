@@ -59,7 +59,7 @@ priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs, std.sys.Env, s
         for name in names {
             for f in b.files {
                 if f.path != name { continue }
-                if !name.ends_with(".html") { return Answer { status: 200, kind: kind_of(name), body: std.bytes.of_str(f.text) } }
+                if !name.ends_with(".html") { return Answer { status: 200, kind: kind_of(name), body: f.bytes() } }
                 return html(200, "${f.text}${watcher(now)}")
             }
             for a in b.assets {

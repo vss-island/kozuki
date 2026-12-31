@@ -24,7 +24,7 @@ kozuki serve      # shows it while you write
 | Make a site from your Markdown | [Build your first site](start.md) |
 | Put it on GitHub Pages | [Publish it](publish.md) |
 | Add a page or change the home page | [Pages and the home page](write/pages.md) |
-| Use diagrams, boxes or tabs | [What Markdown can do](write/markdown.md) |
+| Use diagrams, drawings, boxes or tabs | [What Markdown can do](write/markdown.md) |
 | Look up a line of `kozuki.toml` | [Settings](settings.md) |
 | Understand an error | [When a build stops](mistakes.md) |
 

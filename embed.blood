@@ -25,6 +25,7 @@ pub fn source() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malform
         let text = std.sys.Fs.read_text("theme/$file")?
         out.push("\npub const $name: str = r####\"$text\"####\n")
     }
+    out.push("\n/// The font of drawings, in Base64.\npub const HAND: str = \"${std.enc.base64_str(std.sys.Fs.read("theme/excalifont.woff2")?, .Standard)}\"\n")
     out.push("\n/// The files of `look/`, for the compiler of a project's own theme.\npub const LOOK: [(str, str); ${LOOK.len}] = [\n")
     for file in LOOK {
         let text = std.sys.Fs.read_text("look/$file")?
