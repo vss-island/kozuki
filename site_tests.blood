@@ -179,3 +179,28 @@ test "the theme of a project reaches its pages, but its file doesn't" {
         assert seen == 2
     }
 }
+
+test "others can find and read the pages" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
+        small_site("# A\n\nAbout [home](../index.md) & more.\n")?
+        write(build("/p")?)?
+        assert std.sys.Fs.read_text("/p/site/start/a.md")? == "# A\n\nAbout [home](../index.md) & more.\n"
+        assert !std.sys.Fs.exists("/p/site/sitemap.xml")?
+        assert std.sys.Fs.read_text("/p/site/llms.txt")?.contains("> A library.\n") && std.sys.Fs.read_text("/p/site/llms.txt")?.contains("## Start\n\n- [A & B](start/a.md): About home & more.\n")
+        assert !std.sys.Fs.read_text("/p/site/start/a.html")?.contains("canonical")
+        put("/p/docs/images/x.png", "")?
+        put("/p/docs/llms.txt", "own")?
+        put("/p/kozuki.toml", "title = 'O'\naddress = 'https://x.test/o/'\nimage = 'images/x.png'\n")?
+        write(build("/p")?)?
+        let a = std.sys.Fs.read_text("/p/site/start/a.html")?
+        assert a.contains("<link rel=\"canonical\" href=\"https://x.test/o/start/a.html\">")
+        assert a.contains("<link rel=\"alternate\" type=\"text/markdown\" href=\"a.md\">")
+        assert a.contains("content=\"https://x.test/o/images/x.png\"")
+        assert std.sys.Fs.read_text("/p/site/sitemap.xml")?.contains("<loc>https://x.test/o/</loc>")
+        assert std.sys.Fs.read_text("/p/site/llms-full.txt")?.contains("<!-- https://x.test/o/start/a.md -->\n\n# A\n")
+        assert std.sys.Fs.read_text("/p/site/404.html")?.contains("noindex")
+        assert std.sys.Fs.read_text("/p/site/llms.txt")? == "own"
+        put("/p/kozuki.toml", "title = 'O'\naddress = 'https://x.test/o/'\nimage = 'gone.png'\n")?
+        assert problem("/p", "").contains("gone.png")
+    }
+}

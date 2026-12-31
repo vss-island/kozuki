@@ -12,6 +12,8 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | `a block of code has … lines, so {…} can't be highlighted` | Count the lines again. The first one is 1 |
 | `the formula … can't be read` | Correct what the message names. If it isn't a formula, write `\$` for the dollar sign. [Formulas](write/markdown.md#formulas) |
 | `kozuki.toml: there is no setting called "…"` | Look for a typing mistake. [All settings](settings.md) |
+| `kozuki.toml: address has to be the whole address` | Begin with `https://` and end with a slash |
+| `kozuki.toml: there is no picture …` | Put the `image` inside the docs, and write its path from there |
 | `kozuki.toml: there is no symbol "…"`, or no theme | Pick one from the list in the message. [What they look like](settings.md#symbols-and-themes) |
 | `… has a mistake`, with the name of your theme | Correct the line that the message names. [How to write a theme](write/theme.md) |
 | `… is a program in Blood, and Blood isn't installed` | [Install Blood](https://github.com/anomalyco/blood#get-started). Only a theme of your own needs it |

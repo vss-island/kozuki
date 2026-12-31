@@ -32,6 +32,7 @@ priv fn kind_of(path: str) -> str {
         (".json", "application/json"), (".svg", "image/svg+xml"), (".png", "image/png"), (".jpg", "image/jpeg")
         (".jpeg", "image/jpeg"), (".gif", "image/gif"), (".webp", "image/webp"), (".avif", "image/avif")
         (".mp4", "video/mp4"), (".webm", "video/webm"), (".woff2", "font/woff2"), (".txt", "text/plain; charset=utf-8")
+        (".md", "text/markdown; charset=utf-8"), (".xml", "application/xml")
     ]
     for k in kinds { if std.text.lower(path).ends_with(k.0) { return k.1.clone() } }
     "application/octet-stream"

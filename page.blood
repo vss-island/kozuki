@@ -26,6 +26,10 @@ pub struct Page {
     pub top: str
     /// The first paragraph of a home page, which its picture carries.
     pub lead: str
+    /// The words of that paragraph.
+    pub lead_words: str
+    /// The Markdown that the page is made of.
+    pub source: str
     /// What stands between that paragraph and the first heading of a home page.
     pub intro: str
     pub html: str
@@ -432,7 +436,7 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
             inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, w.marks, mut o, ev) }
             w.card = o.card
             w.page.words.push("${o.words} ")
-            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; return }
+            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; w.page.lead_words = o.words; return }
             put_note(mut w, mut o)
             if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
             else if !o.html.is_empty() { w.page.html.push("<p>${o.html}</p>\n") }
@@ -504,7 +508,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            sign_name: "", entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
+            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, cards: 0, around: 0, card: false, marks: ready.marks, starts: [], waiting: .None, used: Set.new()
     }

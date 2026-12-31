@@ -46,6 +46,10 @@ pub struct Config {
     pub actions: Vec<Action>
     /// The folder of the site on its server, such as `/poneglyph/`, or empty. Only the page for missing addresses needs it.
     pub base: str
+    /// The full address of the site, such as `https://vsslog.dev/poneglyph/`, or empty.
+    pub address: str
+    /// A picture inside the source folder that chats show with a link, or empty.
+    pub image: str
     /// Whether anchors are made the way VitePress makes them.
     pub vitepress: bool
     pub redirects: Vec<Redirect>
@@ -94,7 +98,7 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     }
     if doc is .Table(entries) {
         for e in entries {
-            let known = ["title", "tagline", "repo", "source", "out", "logo", "symbol", "theme", "base", "anchors", "action", "redirect"]
+            let known = ["title", "tagline", "repo", "source", "out", "logo", "symbol", "theme", "base", "address", "image", "anchors", "action", "redirect"]
             let ok = false
             for k in known { if k == e.key { ok = true } }
             if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
@@ -116,7 +120,16 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     let theme_file = if given.ends_with(".blood") { given } else { "" }
     if !theme_file.is_empty() && doc.get_str("symbol") is .Some(_) { fail Problem { message: "kozuki.toml: $theme_file decides the symbol, so leave out symbol" } }
     let theme = if theme_file.is_empty() { choice("theme", doc.get_str("theme"), THEMES)? } else { "" }
-    let base = doc.get_str("base") ?? ""
+    let address = doc.get_str("address") ?? ""
+    let host = address.replace("https://", "").replace("http://", "")
+    if !address.is_empty() && (host.len() == address.len() || !address.starts_with("http") || !address.ends_with("/") || host.starts_with("/") || address.contains(" ")) {
+        fail Problem { message: "kozuki.toml: address has to be the whole address of the site with a slash at its end, such as \"https://example.com/docs/\"" }
+    }
+    let image = doc.get_str("image") ?? ""
+    if !image.is_empty() && address.is_empty() { fail Problem { message: "kozuki.toml: image needs an address too, because chats only take pictures with a whole address" } }
+    if image.ends_with(".svg") { fail Problem { message: "kozuki.toml: image can't be an SVG, because chats don't show those. Use a PNG or a JPEG" } }
+    // The address says where the site is on its server, unless a base does.
+    let base = doc.get_str("base") ?? if address.is_empty() { "" } else { host[host.find("/") ?? 0..host.len()].clone() }
     if !base.is_empty() && !(base.starts_with("/") && base.ends_with("/")) { fail Problem { message: "kozuki.toml: base has to start and end with a slash" } }
     let anchors = doc.get_str("anchors") ?? "mdbook"
     if anchors != "mdbook" && anchors != "vitepress" { fail Problem { message: "kozuki.toml: anchors can be \"mdbook\" or \"vitepress\"" } }
@@ -140,6 +153,8 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         theme_file
         actions
         base
+        address
+        image
         vitepress: anchors == "vitepress"
         redirects
     }
@@ -175,6 +190,18 @@ test "a theme can be a file, which also decides the symbol" {
     assert Config.parse("title = 'Ohara'\ntheme = 'docs/theme.blood'")?.theme_file == "docs/theme.blood"
     let e = try Config.parse("title = 'Ohara'\ntheme = 'docs/theme.blood'\nsymbol = 'tree'")
     assert e is .Err(p) && p.message.contains("leave out symbol")
+}
+
+test "an address is whole, and gives the base" {
+    let c = Config.parse("title = 'O'\naddress = 'https://x.test/o/'")?
+    assert c.base == "/o/" && c.address == "https://x.test/o/"
+    assert Config.parse("title = 'O'\naddress = 'https://x.test/'\nbase = '/y/'")?.base == "/y/"
+    for bad in ["x.test/", "https://x.test", "https:///", "/o/"] {
+        let e = try Config.parse("title = 'O'\naddress = '$bad'")
+        assert e is .Err(p) && p.message.contains("address has to be")
+    }
+    let e = try Config.parse("title = 'O'\nimage = 'a.png'")
+    assert e is .Err(p) && p.message.contains("image needs an address")
 }
 
 test "a misspelled setting is an error" {

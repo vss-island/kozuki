@@ -65,6 +65,7 @@ footer a{color:var(--ice)}footer span{margin-right:auto}
 #k-cap{background:linear-gradient(100deg,var(--dusk),var(--red) 62%,var(--hot));color:#fff;min-height:270px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:36px clamp(20px,4.5vw,72px);overflow:hidden;position:relative}
 #k-cap p{margin:0 0 10px;font-size:16px}
 #k-cap h1{font-size:clamp(34px,4.5vw,64px);margin:0;letter-spacing:-.02em;outline:0;font-weight:800}
+#k-copy{margin-top:18px;min-height:44px;padding:0 16px;border:0;border-radius:10px;background:#0000003d;color:#fff;font-size:15px}#k-copy:hover{background:#00000060}
 .glyph{fill:none;stroke:var(--ice);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #k-cap .glyph{width:200px;height:200px;flex:none;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--ice) 53%,transparent))}
 #k-cap .glyph path{stroke-dasharray:1;stroke-dashoffset:0;animation:carve .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--d)*70ms)}
@@ -201,7 +202,7 @@ main{outline:0}
 :root,:root[data-theme]{color-scheme:light}
 @page{margin:18mm}
 body{font-size:11pt}
-.skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
+.skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,#k-copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
 #k-doc,#k-cols,#k-bands section{display:block;padding:0}#k-art,#k-art>p,#k-art>ul,#k-art>ol{max-width:none}
 #k-cap,#k-hero{display:block;height:auto;min-height:0;padding:0 0 14px;margin-bottom:20px;background:none;color:#000;border-bottom:2px solid var(--red)}
 #k-bands h2{margin:0 0 14px}

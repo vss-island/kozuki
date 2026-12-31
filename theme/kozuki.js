@@ -37,6 +37,18 @@ document.addEventListener('click', e => {
   (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
 });
 
+/* The page as Markdown, to paste it into a chat or a note. The text has to be there as a promise, because Safari only
+   lets a page copy right after a click. */
+const all = $('k-copy');
+if (all && navigator.clipboard && window.ClipboardItem) {
+  all.hidden = false;
+  all.onclick = () => {
+    const say = t => { all.textContent = t; setTimeout(() => all.textContent = 'Copy page', 1600) };
+    const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
+  };
+}
+
 /* Which heading is being read. */
 const toc = [...document.querySelectorAll('#k-toc a')];
 if (toc.length) {
