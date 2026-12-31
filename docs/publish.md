@@ -57,7 +57,7 @@ Every site has these, without any setting:
 
 - a title and a description on each page, which chats show with a link
 - a copy of each page as Markdown, at the address of the page with `.md` in place of `.html`. The button **Copy page** puts it
-  on the clipboard
+  on the clipboard. The home page has the copy, but not the button
 - [`llms.txt`](https://llmstxt.org), a list of the pages for AI agents, and `llms-full.txt` with the text of all pages
 
 With an `address`, the site also gets:

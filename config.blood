@@ -122,12 +122,12 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     let theme = if theme_file.is_empty() { choice("theme", doc.get_str("theme"), THEMES)? } else { "" }
     let address = doc.get_str("address") ?? ""
     let host = address.replace("https://", "").replace("http://", "")
-    if !address.is_empty() && (host.len() == address.len() || !address.starts_with("http") || !address.ends_with("/") || host.starts_with("/") || address.contains(" ")) {
+    if !address.is_empty() && (host.len() == address.len() || !address.starts_with("http") || !address.ends_with("/") || host.starts_with("/") || host.contains("//") || address.contains(" ") || address.contains("?") || address.contains("#")) {
         fail Problem { message: "kozuki.toml: address has to be the whole address of the site with a slash at its end, such as \"https://example.com/docs/\"" }
     }
     let image = doc.get_str("image") ?? ""
     if !image.is_empty() && address.is_empty() { fail Problem { message: "kozuki.toml: image needs an address too, because chats only take pictures with a whole address" } }
-    if image.ends_with(".svg") { fail Problem { message: "kozuki.toml: image can't be an SVG, because chats don't show those. Use a PNG or a JPEG" } }
+    if std.text.lower(image).ends_with(".svg") { fail Problem { message: "kozuki.toml: image can't be an SVG, because chats don't show those. Use a PNG or a JPEG" } }
     // The address says where the site is on its server, unless a base does.
     let base = doc.get_str("base") ?? if address.is_empty() { "" } else { host[host.find("/") ?? 0..host.len()].clone() }
     if !base.is_empty() && !(base.starts_with("/") && base.ends_with("/")) { fail Problem { message: "kozuki.toml: base has to start and end with a slash" } }
@@ -196,7 +196,7 @@ test "an address is whole, and gives the base" {
     let c = Config.parse("title = 'O'\naddress = 'https://x.test/o/'")?
     assert c.base == "/o/" && c.address == "https://x.test/o/"
     assert Config.parse("title = 'O'\naddress = 'https://x.test/'\nbase = '/y/'")?.base == "/y/"
-    for bad in ["x.test/", "https://x.test", "https:///", "/o/"] {
+    for bad in ["x.test/", "https://x.test", "https:///", "/o/", "https://x.test//", "https://x.test/#/", "https://x.test/a?b=/"] {
         let e = try Config.parse("title = 'O'\naddress = '$bad'")
         assert e is .Err(p) && p.message.contains("address has to be")
     }

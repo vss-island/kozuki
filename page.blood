@@ -40,6 +40,8 @@ pub struct Page {
     pub links: Vec<Link>
     /// Links to files outside of the docs, counted from the top of the repository.
     pub outside: Vec<Link>
+    /// Links that lead to the repository instead of the site: as they are written, and their address.
+    pub away: Vec<(str, str)>
     /// The words of the page, for the search.
     pub words: str
     pub broken: Vec<str>
@@ -186,6 +188,7 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
             let blob = if picture { kozuki.text.swap_end(site.blob, "/blob/HEAD", "/raw/HEAD") } else { site.blob.clone() }
             let href = "$blob/${kozuki.text.encode(at)}"
             href.push(tail)
+            p.away.push((dest.clone(), href.clone()))
             return href
         }
     }
@@ -508,7 +511,7 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let ready = prepare(source)
     let w = Writer {
         page: Page {
-            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
+            sign_name: "", entry, url, top: "", lead: "", lead_words: "", source: source.clone(), intro: "", html: "", headings: [], anchors: [], links: [], outside: [], away: [], words: "", broken: []
         }
         home, in_section: false, titled: false, depth: 0, boxes: 0, cards: 0, around: 0, card: false, marks: ready.marks, starts: [], waiting: .None, used: Set.new()
     }

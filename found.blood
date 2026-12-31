@@ -1,20 +1,70 @@
 /// What helps search engines, chats and AI agents: Markdown copies of the pages, lists of them, and a sitemap.
 namespace kozuki
 
-/// The start of `words` as one line of about `most` bytes, cut after a sentence or else after a word.
+/// Whether `word` ends a sentence. The dot of "e.g." or of a number in a list doesn't.
+priv fn ends_sentence(word: str) -> bool {
+    if word.ends_with("!") || word.ends_with("?") { return true }
+    if !word.ends_with(".") { return false }
+    let w = std.text.lower(word[0..word.len() - 1]).replace("(", "").clone()
+    if w.len() < 2 || w is "e.g" | "i.e" | "etc" | "vs" | "cf" { return false }
+    for i in 0..w.len() { if w.byte(i) < '0' || w.byte(i) > '9' { return true } }
+    false
+}
+
+/// The start of `words` as one line of about `most` bytes, cut after a sentence or else after a word. Only a word that
+/// fills most of the line is cut itself, as in languages that have no spaces.
 pub fn shorten(words: str, most: u64) -> str {
     let out = ""
+    // Where the last whole sentence ends.
+    let stop: u64 = 0
     for w in words.replace("\n", " ").split(" ") {
         if w.is_empty() { continue }
         if out.len() + w.len() > most {
-            if out.ends_with(".") { return out }
-            let end = out.rfind(". ") ?? 0
-            return if end > most / 3 { out[0..end + 1].clone() } else { "$out…" }
+            if stop > most / 3 { return out[0..stop].clone() }
+            if out.len() > most / 3 { return "$out…" }
+            let n = most - out.len()
+            // The bytes after the first one of a character start with the bits 10.
+            while n > 0 && w.byte(n) / 64 == 2 { n -= 1 }
+            if !out.is_empty() { out.push(" ") }
+            let part = w[0..n].clone()
+            let end = part.rfind("。") ?? 0
+            return if end > most / 3 { "$out${part[0..end]}。" } else { "$out$part…" }
         }
         if !out.is_empty() { out.push(" ") }
         out.push(w)
+        if ends_sentence(w) { stop = out.len() }
     }
     out
+}
+
+/// The Markdown of a page for reading elsewhere. A link to a file that isn't on the site gets its address in the
+/// repository, as on the page.
+priv fn copy_of(p: Page) -> str {
+    if p.away.is_empty() { return p.source.clone() }
+    let out: Vec<str> = []
+    let place = start()
+    for line in p.source.split("\n") {
+        let l = line.clone()
+        if !in_code(mut place, line) {
+            for (written, href) in p.away {
+                for before in ["](", "](<", "]: "] {
+                    let from: u64 = 0
+                    while true {
+                        let at = l.find_from("$before$written", from) ?? l.len()
+                        if at == l.len() { break }
+                        let word = at + before.len()
+                        let end = word + written.len()
+                        from = end
+                        if end < l.len() && !(l.byte(end) == ')' || l.byte(end) == '>' || std.text.is_ascii_space(l.byte(end))) { continue }
+                        l = "${l[0..word]}$href${l[end..l.len()]}"
+                        from = word + href.len()
+                    }
+                }
+            }
+        }
+        out.push(l)
+    }
+    std.text.join(out, "\n")
 }
 
 /// The full address of the file `path` of the site, or its path when the settings have no `address`.
@@ -70,14 +120,14 @@ priv fn list(c: Config, pages: Vec<Page>) -> str {
 
 priv fn everything(c: Config, pages: Vec<Page>) -> str {
     let out = ""
-    for p in pages { out.push("<!-- ${full(c, p.entry.file)} -->\n\n${p.source.trim()}\n\n") }
+    for p in pages { out.push("<!-- ${full(c, p.entry.file)} -->\n\n${copy_of(p).trim()}\n\n") }
     out
 }
 
 /// The files that help others to find and read the pages.
 pub fn found_files(c: Config, pages: Vec<Page>) -> Vec<File> {
     let out: Vec<File> = [File { path: "llms.txt", text: list(c, pages) }, File { path: "llms-full.txt", text: everything(c, pages) }]
-    for p in pages { out.push(File { path: p.entry.file.clone(), text: p.source.clone() }) }
+    for p in pages { out.push(File { path: p.entry.file.clone(), text: copy_of(p) }) }
     if c.address.is_empty() { return out }
     let map = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
     for p in pages { map.push("<url><loc>${kozuki.text.escape(page_address(c, p))}</loc></url>\n") }
@@ -91,4 +141,15 @@ test "a long text is cut after a sentence or a word" {
     assert shorten("One two. Three four", 16) == "One two."
     assert shorten("One two. Three", 9) == "One two."
     assert shorten("one", 99) == "one"
+    assert shorten("Take a file, e.g. this", 18) == "Take a file, e.g.…"
+    assert shorten("First. 1. x word", 11) == "First."
+    assert shorten("https://x.test/abcdef", 10) == "https://x.…"
+    assert shorten("文書を読む", 7) == "文書…"
+    assert shorten("文書。読む", 10) == "文書。"
+}
+
+test "links in a copy lead somewhere" {
+    let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new(), signs: Map.new(), blob: "https://h.test/r/blob/HEAD", source: "docs", vitepress: false, tagline: false }
+    let p = render(Entry { section: "", title: "A", file: "a.md" }, "[x](../x.rs) [y](../x.rs#L2 \"t\") [r]\n\n[r]: ../y.rs\n\n```\n[x](../x.rs)\n```\n", site, false)
+    assert copy_of(p) == "[x](https://h.test/r/blob/HEAD/x.rs) [y](https://h.test/r/blob/HEAD/x.rs#L2 \"t\") [r]\n\n[r]: https://h.test/r/blob/HEAD/y.rs\n\n```\n[x](../x.rs)\n```\n"
 }
