@@ -1,5 +1,8 @@
 # Kozuki
 
+[![Documentation](https://img.shields.io/badge/docs-vsslog.dev-blue)](https://vsslog.dev/kozuki/)
+[![CI status](https://github.com/vss-island/kozuki/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/vss-island/kozuki/actions/workflows/test.yml?query=branch%3Amain)
+
 Kozuki turns a folder of Markdown into a documentation website. It is written in
 [Blood](https://github.com/anomalyco/blood) and made for the projects of [vss-island](https://github.com/vss-island).
 
