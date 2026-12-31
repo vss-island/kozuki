@@ -32,6 +32,8 @@ pub struct Config {
     pub repo: str
     /// The folder with `SUMMARY.md`, counted from the folder of `kozuki.toml`.
     pub source: str
+    /// The folder of `kozuki.toml`, counted from the top of the repository, or empty. It isn't a setting.
+    pub folder: str
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
@@ -99,6 +101,7 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         tagline: doc.get_str("tagline") ?? ""
         repo: doc.get_str("repo") ?? ""
         source: doc.get_str("source") ?? "docs"
+        folder: ""
         out: doc.get_str("out") ?? "site"
         logo: doc.get_str("logo") ?? ""
         symbol

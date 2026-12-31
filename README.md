@@ -5,6 +5,8 @@ Kozuki turns a folder of Markdown into a documentation website. It is written in
 
 The Kozuki are the family that carved the poneglyphs, and passed the craft down by blood.
 
+**[Read the documentation](https://vsslog.dev/kozuki/)**, a site that Kozuki builds from [`docs/`](docs/index.md).
+
 - **Every page is plain HTML,** so it can be read without JavaScript and hosted anywhere, also in a subfolder.
 - **Every page has a sign of its own,** carved from its name.
 - **A broken link stops the build,** and so does a link to a heading that doesn't exist.
@@ -61,27 +63,7 @@ As in mdBook, a `README.md` is the index of its folder:
 The home page starts with a picture, the title and the first paragraph of `index.md`. What else comes before its first
 section stands right below the picture, and every section gets a band of its own.
 
-The picture is an animation of one of these symbols. Each comes apart and closes again, and with reduced motion it stands still:
-
-| `symbol` | What it shows |
-| --- | --- |
-| `stone` | A carved cube that splits into shards |
-| `tree` | A tree with a crown of carved blocks |
-| `tortoise` | A tortoise with branches that grow out of its shell |
-| `apple` | An apple of metal ribs around a glowing core |
-| `neuron` | A neuron that sends signals to the nodes around it |
-| `owl` | An owl that spreads its wings |
-
-The colours of the whole site come from a `theme`. Every theme has a light and a dark side, and goes with every symbol:
-
-| `theme` | Colours |
-| --- | --- |
-| `blood` | Red, with signs of ice |
-| `forest` | Green, with signs of pale gold |
-| `ember` | Burnt orange, with signs of ice |
-| `lagoon` | Teal, with signs of pale gold |
-| `cobalt` | Blue, with signs of ice |
-| `orchid` | Violet, with signs of ice |
+The picture is an animation. There are [six symbols and six colour themes](docs/settings.md#symbols-and-themes) to choose from.
 
 Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 
@@ -109,6 +91,7 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
 
 - **Diagrams** in a code block with the language `mermaid`. They become pictures when the site is built.
 - **Boxes of VitePress:** `::: tip Title` up to a line of `:::`. There are `info`, `tip`, `warning`, `danger` and `details`.
+  A box in a list needs the indent of its list item.
 - **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
   <code>```json [config.json]</code>.
 

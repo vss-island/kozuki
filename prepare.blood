@@ -5,41 +5,156 @@ namespace kozuki
 /// The source of a page, ready for the Markdown parser.
 pub struct Prepared {
     pub text: str
+    /// The footnotes, in the order in which the page defines them.
+    pub notes: Vec<Note>
     /// What a person has to fix.
     pub wrong: Vec<str>
 }
 
-/// Whether lines are inside a fenced code block, where nothing is changed.
-@derive(Copy)
-priv struct Fence {
+/// Where a line stands: in a block of code or not, and in which lists and quotes.
+priv struct Place {
+    /// The sign that opened a fenced block, how often it stands there, and its column.
     priv mark: u8
     priv len: u64
+    priv column: u64
+    /// The column of the list item that holds the fenced block, or 0.
+    priv indent: u64
+    /// How many quotes the last line was in.
+    priv quotes: u64
+    /// The column where the text of each open list item starts.
+    priv lists: Vec<u64>
+    /// Whether the last line was text that this one can go on with.
+    priv text: bool
+    /// Whether the line has a box right after the sign of a list or a quote.
+    priv boxed: bool
+}
+
+priv fn start() -> Place { Place { mark: 0, len: 0, column: 0, indent: 0, quotes: 0, lists: [], text: false, boxed: false } }
+
+/// How many columns of white space `s` starts with, when it stands at `column`, and how many bytes they are.
+priv fn space(s: str, column: u64) -> (u64, u64) {
+    let i: u64 = 0
+    let to = column
+    while i < s.len() && (s.byte(i) == ' ' || s.byte(i) == '\t') {
+        to = if s.byte(i) == ' ' { to + 1 } else { (to / 4 + 1) * 4 }
+        i += 1
+    }
+    (to - column, i)
+}
+
+/// The length of the sign of a list item that `s` starts with, or 0.
+priv fn bullet(s: str) -> u64 {
+    if s.is_empty() { return 0 }
+    let n: u64 = 0
+    while n < s.len() && n < 9 && s.byte(n) >= '0' && s.byte(n) <= '9' { n += 1 }
+    if n == 0 { if s.byte(0) != '-' && s.byte(0) != '*' && s.byte(0) != '+' { return 0 } }
+    else if n == s.len() || (s.byte(n) != '.' && s.byte(n) != ')') { return 0 }
+    n += 1
+    if n == s.len() || s.byte(n) == ' ' || s.byte(n) == '\t' { n } else { 0 }
+}
+
+/// How often the first character of `t` stands at its start, when it can make a fence.
+priv fn marks(t: str) -> u64 {
+    if t.is_empty() || (t.byte(0) != '`' && t.byte(0) != '~') { return 0 }
+    let n: u64 = 0
+    while n < t.len() && t.byte(n) == t.byte(0) { n += 1 }
+    n
+}
+
+/// Reads a line of the fenced block that is open. `None` means that the block ended before it, with its list or quote.
+priv fn in_fence(mut p: Place, line: str) -> Option<bool> {
+    let rest = line.clone()
+    for _ in 0..p.quotes {
+        let t = rest.trim_start().clone()
+        if !t.starts_with(">") { return .None }
+        rest = if t.starts_with("> ") { t[2..t.len()].clone() } else { t[1..t.len()].clone() }
+    }
+    if rest.trim().is_empty() { return .Some(true) }
+    let (column, _) = space(rest, 0)
+    if column < p.indent { return .None }
+    let t = rest.trim().clone()
+    let n = marks(t)
+    if n >= p.len && n == t.len() && t.byte(0) == p.mark && column < p.column + 4 { p.len = 0; p.text = false }
+    .Some(true)
 }
 
 /// Reads one line and says whether it belongs to a code block, its fences included.
-priv fn in_code(mut f: Fence, line: str) -> bool {
-    let t = line.trim()
-    let n: u64 = 0
-    if !t.is_empty() && (t.byte(0) == '`' || t.byte(0) == '~') {
-        while n < t.len() && t.byte(n) == t.byte(0) { n += 1 }
+priv fn in_code(mut p: Place, line: str) -> bool {
+    p.boxed = false
+    if p.len > 0 {
+        if in_fence(mut p, line) is .Some(_) { return true }
+        p.len = 0
+        p.text = false
     }
-    if f.len == 0 {
-        // A line such as ```x``` is code inside a text.
-        if n < 3 || (t.byte(0) == '`' && t[n..t.len()].contains("`")) { return false }
-        f.mark = t.byte(0)
-        f.len = n
-        return true
+    if line.trim().is_empty() { p.text = false; return false }
+    let rest = line.clone()
+    let quotes: u64 = 0
+    let column: u64 = 0
+    let moved = false
+    while true {
+        let (wide, bytes) = space(rest, column)
+        let at = column + wide
+        let t = rest[bytes..rest.len()].clone()
+        // Text without an indent can still belong to the paragraph of a list item.
+        let base = base_of(p, at)
+        if !moved && !p.text && at >= base + 4 { return true }
+        if t.starts_with(">") {
+            quotes += 1
+            if quotes > p.quotes { p.lists.clear() }
+            rest = if t.starts_with("> ") { t[2..t.len()].clone() } else { t[1..t.len()].clone() }
+            column = 0
+            moved = true
+            continue
+        }
+        let n = bullet(t)
+        if n > 0 && at < base + 4 {
+            leave(mut p, at)
+            rest = t[n..t.len()].clone()
+            let (gap, _) = space(rest, at + n)
+            // Five columns or more are one, and code after it.
+            let to = at + n + if gap == 0 || gap > 4 { 1 } else { gap }
+            p.lists.push(to)
+            column = at + n
+            moved = true
+            if rest.trim().is_empty() { p.quotes = quotes; p.text = false; return false }
+            if gap > 4 { p.quotes = quotes; p.text = false; return true }
+            continue
+        }
+        if quotes != p.quotes && !(p.text && quotes == 0) { p.quotes = quotes; if quotes == 0 { p.lists.clear() } }
+        let count = marks(t)
+        if count >= 3 && !(t.byte(0) == '`' && t[count..t.len()].contains("`")) {
+            leave(mut p, at)
+            p.quotes = quotes
+            p.mark = t.byte(0)
+            p.len = count
+            p.column = at
+            p.indent = base_of(p, at)
+            return true
+        }
+        if !p.text || moved || t.starts_with(":::") { leave(mut p, at) }
+        p.boxed = moved && t.starts_with(":::")
+        p.text = !t.starts_with("#")
+        return false
     }
-    if n >= f.len && n == t.len() && t.byte(0) == f.mark { f.len = 0 }
-    true
+    false
 }
 
-priv struct Note {
-    priv name: str
+/// The column of the innermost list item that text at `column` can belong to, or 0.
+priv fn base_of(p: Place, column: u64) -> u64 {
+    let out: u64 = 0
+    for l in p.lists { if l <= column { out = l } }
+    out
+}
+
+/// Ends the list items that text at `column` isn't part of.
+priv fn leave(mut p: Place, column: u64) {
+    while !p.lists.is_empty() && p.lists[p.lists.len() - 1] > column { p.lists.pop() ?? 0 }
+}
+
+pub struct Note {
+    pub name: str
     /// The lines of the note, without their indent.
-    priv lines: Vec<str>
-    /// Its number on the page, or 0 while nothing refers to it.
-    priv number: u64
+    pub lines: Vec<str>
 }
 
 /// The name of the footnote that `line` defines, and what follows it.
@@ -63,14 +178,14 @@ priv fn unindent(line: str) -> Option<str> {
 /// Takes the footnotes out of `lines`.
 priv fn take_notes(lines: Vec<str>, mut notes: Vec<Note>) -> Vec<str> {
     let out: Vec<str> = []
-    let fence = Fence { mark: 0, len: 0 }
+    let place = start()
     let i: u64 = 0
     while i < lines.len() {
         let line = lines[i].clone()
         i += 1
-        if in_code(mut fence, line) { out.push(line); continue }
+        if in_code(mut place, line) { out.push(line); continue }
         let .Some((name, first)) = definition(line) else { out.push(line); continue }
-        let note = Note { name, lines: [first], number: 0 }
+        let note = Note { name, lines: [first] }
         let blank = false
         while i < lines.len() {
             let next = lines[i].clone()
@@ -87,47 +202,70 @@ priv fn take_notes(lines: Vec<str>, mut notes: Vec<Note>) -> Vec<str> {
     out
 }
 
-/// `line` with a small number in place of each `[^name]` that has a note, outside of `code`.
-priv fn refer(line: str, mut notes: Vec<Note>, mut last: u64) -> str {
-    if !line.contains("[^") { return line.clone() }
+/// What stands for `[^name]` until the page is HTML. The parser takes it for HTML in a text, and leaves it alone in code.
+priv fn mark_of(note: u64) -> str { "<sup k$note></sup>" }
+
+/// `line` with a mark in place of each `[^name]` that has a note.
+priv fn refer(line: str, notes: Vec<Note>) -> str {
     let out = ""
-    let i: u64 = 0
-    while i < line.len() {
-        let b = line.byte(i)
-        if b == '`' {
-            // Code ends with as many marks as it starts with.
-            let n = i
-            while n < line.len() && line.byte(n) == '`' { n += 1 }
-            let marks = line[i..n].clone()
-            let end = line.find_from(marks, n) ?? line.len()
-            let to = if end == line.len() { n } else { end + marks.len() }
-            out.push(line[i..to])
-            i = to
-            continue
-        }
-        if b == '[' && line[i..line.len()].starts_with("[^") {
-            let end = line.find_from("]", i) ?? line.len()
-            if end < line.len() {
-                let name = line[i + 2..end].clone()
-                let found = false
-                for note in mut notes {
-                    if note.name != name { continue }
-                    found = true
-                    let id = kozuki.text.anchor(name)
-                    let back = ""
-                    if note.number == 0 { last += 1; note.number = last; back = " id=\"note-$id-back\"" }
-                    out.push("<sup><a href=\"#note-$id\"$back>${note.number}</a></sup>")
-                }
-                if found { i = end + 1; continue }
+    let from: u64 = 0
+    let at = line.find("[^") ?? line.len()
+    while at < line.len() {
+        let slashes: u64 = 0
+        while slashes < at && line.byte(at - slashes - 1) == '\\' { slashes += 1 }
+        let end = line.find_from("]", at) ?? line.len()
+        if slashes % 2 == 0 && end < line.len() {
+            for i in 0..notes.len() {
+                if notes[i].name != line[at + 2..end] { continue }
+                out.push(line[from..at])
+                out.push(mark_of(i))
+                from = end + 1
+                break
             }
         }
-        let n = i + 1
-        while n < line.len() && line.byte(n) != '`' && line.byte(n) != '[' { n += 1 }
-        out.push(line[i..n])
-        i = n
+        at = line.find_from("[^", at + 2) ?? line.len()
     }
+    out.push(line[from..line.len()])
     out
 }
+
+/// `text` as it was written, for code and other places that show no footnotes.
+pub fn unmark(text: str, notes: Vec<Note>) -> str {
+    if !text.contains("<sup k") { return text.clone() }
+    let out = text.clone()
+    for i in 0..notes.len() { out = out.replace(mark_of(i), "[^${notes[i].name}]") }
+    out
+}
+
+/// Whether `html` has a footnote in it.
+pub fn has_mark(html: str) -> bool { html.contains("<sup k") }
+
+/// `html` with a number for each mark. `order` has the notes that were named so far, the first one being number 1.
+pub fn number(html: str, notes: Vec<Note>, mut order: Vec<u64>) -> str {
+    let out = ""
+    let from: u64 = 0
+    let at = html.find("<sup k") ?? html.len()
+    while at < html.len() {
+        let end = html.find_from("></sup>", at) ?? html.len()
+        let note = if end < html.len() { std.text.parse_u64(html[at + 6..end]) ?? notes.len() } else { notes.len() }
+        if note < notes.len() {
+            let n: u64 = 0
+            for i in 0..order.len() { if order[i] == note { n = i + 1 } }
+            let id = kozuki.text.anchor(notes[note].name)
+            let back = ""
+            if n == 0 { order.push(note); n = order.len(); back = " id=\"note-$id-back\"" }
+            out.push(html[from..at])
+            out.push("<sup><a href=\"#note-$id\"$back>$n</a></sup>")
+            from = end + 7
+        }
+        at = html.find_from("<sup k", at + 6) ?? html.len()
+    }
+    out.push(html[from..html.len()])
+    out
+}
+
+/// The line before each footnote at the end of a prepared page.
+pub const NOTE: str = "<!--kozuki-note-->"
 
 /// The class and the name of a box, by the first word after `:::`.
 priv fn box_of(kind: str) -> Option<(str, str)> {
@@ -141,6 +279,15 @@ priv fn box_of(kind: str) -> Option<(str, str)> {
     }
 }
 
+/// Whether `s` starts with colons and the name of a box.
+priv fn starts_box(s: str) -> bool {
+    let at: u64 = 0
+    while at < s.len() && s.byte(at) == ':' { at += 1 }
+    let rest = s[at..s.len()].trim().clone()
+    let kind = rest[0..rest.find(" ") ?? rest.len()].clone()
+    kind == "code-group" || kind == "details" || box_of(kind) is .Some(_)
+}
+
 /// Turns the source of a page into Markdown that the parser knows.
 pub fn prepare(source: str) -> Prepared {
     let wrong: Vec<str> = []
@@ -151,73 +298,60 @@ pub fn prepare(source: str) -> Prepared {
     }
     let notes: Vec<Note> = []
     let lines = take_notes(given, mut notes)
-    let last: u64 = 0
     let out = ""
-    let open: Vec<str> = []
-    let fence = Fence { mark: 0, len: 0 }
+    // The end of each open box, and its column.
+    let open: Vec<(str, u64)> = []
+    let place = start()
     for line in lines {
-        if in_code(mut fence, line) { out.push("$line\n"); continue }
-        if line.starts_with(":::") {
-            let from: u64 = 3
-            while from < line.len() && line.byte(from) == ':' { from += 1 }
-            let rest = line[from..line.len()].trim().clone()
-            if rest.is_empty() {
-                let end = open.pop() ?? ""
-                if end.is_empty() { wrong.push("a line of ::: ends a box that never starts") }
-                else { out.push("\n$end\n\n") }
-                continue
-            }
-            let space = rest.find(" ") ?? rest.len()
-            let kind = rest[0..space].clone()
-            let title = rest[space..rest.len()].trim().clone()
-            if kind == "code-group" {
-                out.push("\n<div class=\"tabs\">\n\n")
-                open.push("</div>")
-            } else if kind == "details" {
-                let name = if title.is_empty() { "Details" } else { title }
-                out.push("\n<details><summary>${kozuki.text.escape(name)}</summary>\n\n")
-                open.push("</details>")
-            } else if box_of(kind) is .Some((class, name)) {
-                let shown = if title.is_empty() { name } else { title }
-                out.push("\n<blockquote class=\"$class\">\n\n**$shown**\n\n")
-                open.push("</blockquote>")
-            } else {
-                wrong.push("there is no box called \"$kind\"")
-            }
+        let code = in_code(mut place, line)
+        let t = line.trim().clone()
+        if place.boxed && starts_box(line[(line.find(":::") ?? 0)..line.len()]) { wrong.push("a box needs a line of its own, without the sign of a list or a quote: \"$t\"") }
+        if code || place.boxed || !t.starts_with(":::") { out.push("${refer(line, notes)}\n"); continue }
+        place.text = false
+        let column = base_of(place, space(line, 0).0)
+        let pad = " ".repeat(column)
+        let from: u64 = 3
+        while from < t.len() && t.byte(from) == ':' { from += 1 }
+        let rest = t[from..t.len()].trim().clone()
+        if rest.is_empty() {
+            let (end, at) = open.pop() ?? ("", 0)
+            if end.is_empty() { wrong.push("a line of ::: ends a box that never starts") }
+            else if at != column { wrong.push("a box in a list has to end in the same list item, with the same indent") }
+            else { out.push("\n$pad$end\n\n") }
             continue
         }
-        out.push("${refer(line, mut notes, mut last)}\n")
+        let gap = rest.find(" ") ?? rest.len()
+        let kind = rest[0..gap].clone()
+        let title = rest[gap..rest.len()].trim().clone()
+        if kind == "code-group" {
+            out.push("\n$pad<div class=\"tabs\">\n\n")
+            open.push(("</div>", column))
+        } else if kind == "details" {
+            let name = if title.is_empty() { "Details" } else { title }
+            out.push("\n$pad<details><summary>${kozuki.text.escape(name)}</summary>\n\n")
+            open.push(("</details>", column))
+        } else if box_of(kind) is .Some((class, name)) {
+            let shown = if title.is_empty() { name } else { refer(title, notes) }
+            out.push("\n$pad<blockquote class=\"$class\">\n\n$pad**$shown**\n\n")
+            open.push(("</blockquote>", column))
+        } else {
+            wrong.push("there is no box called \"$kind\"")
+        }
     }
     if !open.is_empty() { wrong.push("a box that starts with ::: never ends") }
-    for note in notes { if note.number == 0 { wrong.push("nothing refers to the footnote \"${note.name}\"") } }
-    if last > 0 {
-        out.push("\n<div class=\"notes\">\n\n")
-        for n in 1..last + 1 {
-            for note in notes {
-                if note.number != n { continue }
-                let id = kozuki.text.anchor(note.name)
-                let lead = "$n. "
-                let pad = if lead.len() == 3 { "   " } else { "    " }
-                let count = note.lines.len()
-                while count > 1 && note.lines[count - 1].is_empty() { count -= 1 }
-                out.push("$lead<span id=\"note-$id\"></span>${note.lines[0]}")
-                for i in 1..count { out.push(if note.lines[i].is_empty() { "\n" } else { "\n$pad${note.lines[i]}" }) }
-                out.push(" <a class=\"back\" href=\"#note-$id-back\" aria-label=\"Back to the text\"></a>\n")
-            }
+    // Each note is a list of its own, so that nothing in it can reach the next one.
+    for note in notes {
+        out.push("\n$NOTE\n\n1. ")
+        let first = true
+        for l in note.lines {
+            if first && l.is_empty() { continue }
+            out.push(if first || l.is_empty() { "" } else { "   " })
+            out.push("${refer(l, notes)}\n")
+            first = false
         }
-        out.push("\n</div>\n")
+        if first { out.push("\n") }
     }
-    Prepared { text: out, wrong }
-}
-
-test "footnotes become a list at the end" {
-    let p = prepare("A[^one] and B[^2], again[^one], `[^2]` and [^gone].\n\n[^2]: Two.\n[^one]: One\n  goes on.\n\n    Also this.\n\nEnd\n")
-    assert p.wrong.is_empty()
-    assert p.text.contains("A<sup><a href=\"#note-one\" id=\"note-one-back\">1</a></sup>")
-    assert p.text.contains("again<sup><a href=\"#note-one\">1</a></sup>, `[^2]` and [^gone].")
-    assert p.text.contains("1. <span id=\"note-one\"></span>One\n   goes on.\n\n   Also this. <a class=\"back\"")
-    assert p.text.contains("2. <span id=\"note-2\"></span>Two. <a")
-    assert p.text.contains("\nEnd\n")
+    Prepared { text: out, notes, wrong }
 }
 
 test "code blocks stay as they are" {
@@ -237,5 +371,32 @@ test "what can't be read is reported" {
     assert prepare("::: tip\nText\n").wrong[0].contains("never ends")
     assert prepare(":::\n").wrong[0].contains("never starts")
     assert prepare("::: odd\n").wrong[0].contains("odd")
-    assert prepare("[^a]: Unused\n").wrong[0].contains("\"a\"")
+    assert prepare("> ::: tip\n").wrong[0].contains("line of its own")
+    assert prepare("- a\n\n  ::: tip\n  b\n\n:::\n").wrong[0].contains("same list item")
+}
+
+/// Which lines of `source` are code, as a row of `x` and `-`.
+priv fn code_in(source: str) -> str {
+    let out = ""
+    let p = start()
+    for l in source.lines() { out.push(if in_code(mut p, l) { "x" } else { "-" }) }
+    out
+}
+
+test "code is found in lists and quotes" {
+    assert code_in("- ```sh\n  x\n  ```\ntext") == "xxx-"
+    assert code_in("- a\n  - 1. ~~~\n       x\n\n       ~~~\n    b") == "-xxxx-"
+    assert code_in("> ```\n> x\ntext") == "xx-"
+    assert code_in("- ```\n  x\ntext\n") == "xx-"
+    assert code_in("- > ```\n  > x\n  > ```\n  b") == "xxx-"
+    assert code_in("```\n    ```\nx\n```\ny") == "xxxx-"
+    assert code_in("a\n    b\n\n    c\n\n    d\ne") == "---x-x-"
+    assert code_in("- a\n\n    b\n\n      c\n\nd\n\n    e") == "----x---x"
+    assert code_in("1. a\n\n    ```\n    x\n    ```\n2. b") == "--xxx-"
+}
+
+test "a box can stand in a list" {
+    let p = prepare("- a\n\n  ::: tip\n  b\n  :::\n- c\n")
+    assert p.wrong.is_empty()
+    assert p.text.contains("\n  <blockquote class=\"tip\">\n\n  **Tip**\n\n  b\n\n  </blockquote>\n")
 }

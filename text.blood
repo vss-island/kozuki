@@ -17,13 +17,25 @@ pub fn anchor(heading: str) -> str {
     if out.is_empty() { "section" } else { out }
 }
 
+/// Adds `c` to `out` with its accents as signs of their own.
+priv fn take_apart(c: std.text.Char, mut out: str) {
+    match std.text.decompose(c) {
+        .Some(.Single(a)) => take_apart(a, mut out),
+        .Some(.Pair(a, b)) => { take_apart(a, mut out); take_apart(b, mut out) },
+        .None => out.push_char(c),
+    }
+}
+
 /// The anchor of a heading, made the way VitePress makes it.
 pub fn vitepress_anchor(heading: str) -> str {
     let out = ""
     let gap = false
-    for c in std.text.lower(heading.trim()).chars() {
+    let parts = ""
+    for c in std.text.lower(heading.trim()).chars() { take_apart(c, mut parts) }
+    for c in parts.chars() {
         let n: u32 = c
-        let ascii = n < 128 && !std.text.is_alphanumeric(c)
+        if n >= 0x300 && n <= 0x36f || n < 32 && !std.text.is_whitespace(c) { continue }
+        let ascii = std.text.is_whitespace(c) || n < 128 && !std.text.is_alphanumeric(c)
         if ascii || n == 0x201c || n == 0x201d || n == 0x2018 || n == 0x2019 { gap = true; continue }
         if gap && !out.is_empty() { out.push("-") }
         else if out.is_empty() && n >= '0' && n <= '9' { out.push("_") }
@@ -96,6 +108,7 @@ test "anchors match those of VitePress" {
     assert vitepress_anchor("`log_file_touch`") == "log-file-touch"
     assert vitepress_anchor("GUI apps can't find npx?") == "gui-apps-can-t-find-npx"
     assert vitepress_anchor("2. Start") == "_2-start"
+    assert vitepress_anchor("Überblick über Größe") == "uberblick-uber-große"
 }
 
 test "links between folders" {
