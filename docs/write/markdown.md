@@ -99,6 +99,44 @@ A line with `<<<` shows a file of the repository, so an example can be code that
 The build stops when the file or the region is gone. A file has to be inside the repository, and Git's own files are
 never shown.
 
+## Steps
+
+A numbered list between `::: steps` and `:::` becomes a series of steps:
+
+```md
+::: steps
+1. Write a page.
+2. Add it to `SUMMARY.md`.
+3. Look at it with `kozuki serve`.
+:::
+```
+
+::: steps
+1. Write a page.
+2. Add it to `SUMMARY.md`.
+3. Look at it with `kozuki serve`.
+:::
+
+A step can hold more than a line, such as a block of code. Give that the indent of the text of the step.
+
+## Cards
+
+A list of links between `::: cards` and `:::` becomes a row of cards. A card that leads to a page shows its sign:
+
+```md
+::: cards
+- [Pages](pages.md) Add a page, and fill the home page.
+- [Your own theme](theme.md) Choose the colours and draw a symbol.
+:::
+```
+
+::: cards
+- [Pages](pages.md) Add a page, and fill the home page.
+- [Your own theme](theme.md) Choose the colours and draw a symbol.
+:::
+
+The first link of an item decides where the whole card leads.
+
 ## Tabs
 
 Several code blocks can share one place. The name of a tab is in brackets:

@@ -42,11 +42,15 @@ const toc = [...document.querySelectorAll('#k-toc a')];
 if (toc.length) {
   let wait = 0;
   const heads = toc.map(a => $(decodeURIComponent(a.hash.slice(1))));
+  const box = toc[0].parentNode;
   const spy = () => {
     wait = 0;
     let on = 0;
     heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < 140) on = i });
     toc.forEach((a, i) => a.classList.toggle('on', i === on));
+    /* A long list scrolls along with the page. */
+    const y = toc[on].offsetTop;
+    if (y < box.scrollTop || y > box.scrollTop + box.clientHeight - 60) box.scrollTop = y - box.clientHeight / 3;
   };
   addEventListener('scroll', () => { if (!wait) wait = requestAnimationFrame(spy) }, { passive: true });
   spy();

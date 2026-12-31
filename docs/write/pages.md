@@ -40,6 +40,11 @@ Write the path of the Markdown file, with a heading if you like:
 Kozuki turns it into a link to the finished page, and checks that the page and the heading exist. The path can lead to
 any file of the repository. If it isn't a page of the site, the link opens it on GitHub.
 
+## On paper
+
+A printed page has the text without the menus. It shows all tabs and closed boxes, and the addresses of links to other
+websites. The browser can also save it as a PDF.
+
 ## Pictures and other files
 
 Everything in the source folder that isn't Markdown is copied to the site, so a picture works as usual:
