@@ -1,8 +1,8 @@
 namespace kozuki
 
 priv fn site_of(files: Vec<str>) -> Site {
-    let s = Site { files: Set.new(), assets: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs" }
-    for f in files { s.files.insert(f.clone()) }
+    let s = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs" }
+    for f in files { s.files.insert(f.clone()); s.pages.insert(url_of(f), f.clone()) }
     s.assets.insert("images/a.png")
     s
 }
@@ -39,8 +39,8 @@ test "an anchor that no heading has is reported" {
 
 test "a repeated heading gets an anchor of its own" {
     let p = page_of("start/a.md", "# A\n\n## Same\n\n## Same\n", false)
-    assert p.anchors[0] == "same"
-    assert p.anchors[1] == "same-1"
+    assert p.anchors[1] == "same"
+    assert p.anchors[2] == "same-1"
 }
 
 test "a result joins the statement before it" {
@@ -66,4 +66,67 @@ test "a home page is split into its lead, its start and its sections" {
     assert p.intro.contains("Status")
     assert !p.intro.contains("hero")
     assert p.html.split("<section>").len() == 3
+}
+
+test "the title of a page can be linked to, as in mdBook" {
+    let a = page_of("start/a.md", "[x](../guides/b.md#a-title) and [y](../guides/b.md#a-title-1)\n", false)
+    let b = page_of("guides/b.md", "# A title\n\n## A title\n", false)
+    assert b.top == "a-title"
+    assert broken_links([a, b]).is_empty()
+}
+
+test "headings in every language can be linked to" {
+    let a = page_of("start/a.md", "[x](../guides/b.md#überblick) [y](../guides/b.md#%C3%BCberblick) [z](../guides/b.md#日本語)\n", false)
+    let b = page_of("guides/b.md", "# B\n\n## Überblick\n\n## 日本語\n", false)
+    assert broken_links([a, b]).is_empty()
+}
+
+test "an anchor can come from raw HTML" {
+    let a = page_of("start/a.md", "[x](../guides/b.md#one) [y](../guides/b.md#two) [z](../guides/b.md#three) [n](../guides/b.md#no)\n", false)
+    let b = page_of("guides/b.md", "# B\n\n<div class=\"x\" id=\"one\">\n\n</div>\n\nText <a name='two'></a><i id=three>x</i> <i data-id=\"no\"></i>\n", false)
+    let found = broken_links([a, b])
+    assert found.len() == 1
+    assert found[0].contains("#no")
+}
+
+test "addresses with other schemes, spaces and queries are understood" {
+    let site = site_of(["index.md", "start/a.md"])
+    site.assets.insert("files/my file.pdf")
+    let p = render(Entry { section: "", title: "T", file: "start/a.md" }
+        "[t](tel:+123) [f](../files/my%20file.pdf#page=2) [g](<../files/my file.pdf>) [q](../index.md?x=1#h) [h](../index.html)\n", site, false)
+    assert p.broken.is_empty()
+    assert p.html.contains("href=\"tel:+123\"")
+    assert p.html.contains("href=\"../files/my%20file.pdf#page=2\"")
+    assert p.html.contains("href=\"../files/my%20file.pdf\"")
+    assert p.html.contains("href=\"../index.html?x=1#h\"")
+}
+
+test "the description of a picture is plain text" {
+    let p = page_of("start/a.md", "![a **b** `c<d` ![e](../images/a.png)](../images/a.png) after\n", false)
+    assert p.html == "<p><img loading=\"lazy\" src=\"../images/a.png\" alt=\"a b c&lt;d e\"> after</p>\n"
+}
+
+test "a README is the index of its folder" {
+    assert url_of("README.md") == "index.html"
+    assert url_of("guides/Readme.md") == "guides/index.html"
+    assert url_of("not-readme.md") == "not-readme.html"
+}
+
+test "a quote that starts with [!NOTE] is a box with a name" {
+    let p = page_of("start/a.md", "> [!NOTE]\n> Mind the *gap*.\n\n> [!TIP]\n>\n> Two\n\n> [!ODD] stays\n", false)
+    assert p.html.contains("<blockquote class=\"note\"><p><strong>Note</strong></p>\n<p>Mind the <em>gap</em>.</p>\n</blockquote>")
+    assert p.html.contains("<blockquote class=\"tip\"><p><strong>Tip</strong></p>\n<p>Two</p>")
+    assert p.html.contains("<blockquote><p>[!ODD] stays</p>")
+}
+
+test "a heading can name its own anchor" {
+    let p = page_of("start/a.md", "# A\n\n## Set *it* up {#setup}\n\n## Keep {this}\n\n## }\n\n## {#}\n", false)
+    assert p.html.contains("<h2 id=\"setup\"><a href=\"#setup\">Set <em>it</em> up")
+    assert !p.html.contains("{#setup")
+    assert p.anchors[2] == "keep-this"
+}
+
+test "a heading with a link in it is not a link itself" {
+    let p = page_of("start/a.md", "# A\n\n## See <https://x.test/?a=1&b=2>\n", false)
+    assert p.html.contains("<h2 id=\"see-httpsxtesta1b2\">See <a href=\"https://x.test/?a=1&amp;b=2\">")
 }

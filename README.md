@@ -37,7 +37,8 @@ label = "Build your first ledger"
 page = "start/first-ledger.md"
 ```
 
-`SUMMARY.md` lists the pages in order. Headings start a section, and `index.md` is the home page:
+`SUMMARY.md` lists the pages in order. Headings start a section, and `index.md` is the home page.
+As in mdBook, a `README.md` is the index of its folder:
 
 ```md
 # Summary
@@ -47,9 +48,13 @@ page = "start/first-ledger.md"
 # Start here
 
 - [Install and start](start/install.md)
+- [Build your first ledger](start/first-ledger.md)
 ```
 
-HTML in the Markdown is passed on as it is, so build only docs that you trust.
+The home page starts with a picture. It takes the place of the first heading and of any HTML that `index.md` has before
+its first section.
+
+All other HTML in the Markdown is passed on as it is, so build only docs that you trust.
 
 ## Change the theme
 
@@ -63,5 +68,6 @@ blood test
 ## Not here yet
 
 - A server that shows changes while you write
+- Footnotes (`[^1]`)
 - Colours that a project chooses itself
 - Fonts that are part of the site: they come from Google Fonts

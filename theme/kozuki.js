@@ -3,34 +3,38 @@
 const $ = i => document.getElementById(i), root = document.documentElement, base = root.dataset.root;
 const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
-$('mode').onclick = () => {
+$('k-mode').onclick = () => {
   const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches;
   root.dataset.theme = dark ? 'light' : 'dark';
   try { localStorage.kozuki = root.dataset.theme } catch {}
 };
 
 /* The menu. On the home page it is the same list of pages, hidden until it is asked for. */
-const nav = $('nav'), menu = open => { root.classList.toggle('open', open); $('menu').setAttribute('aria-expanded', open) };
-$('menu').onclick = () => menu(!root.classList.contains('open'));
+const nav = $('k-nav'), menu = open => { root.classList.toggle('open', open); $('k-menu').setAttribute('aria-expanded', open); if (open) show() };
+$('k-menu').onclick = () => menu(!root.classList.contains('open'));
 const here = nav.querySelector('[aria-current]');
-if (here) {
+/* Scrolls the list to the current page. On phones that only works once the menu is open. */
+const show = () => {
+  if (!here) return;
   let top = null;
   try { top = sessionStorage.kozukiNav } catch {}
   if (top) nav.scrollTop = top;
   const y = here.offsetTop;
   if (y < nav.scrollTop || y > nav.scrollTop + nav.clientHeight - 60) nav.scrollTop = y - nav.clientHeight / 3;
-}
+};
+show();
 addEventListener('pagehide', () => { try { sessionStorage.kozukiNav = nav.scrollTop } catch {} });
 
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
   const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy', 1600) };
-  navigator.clipboard.writeText(b.closest('figure').querySelector('pre').textContent).then(() => say('Copied'), () => say('Copy failed'));
+  /* Browsers have no clipboard on pages without HTTPS. */
+  (navigator.clipboard ? navigator.clipboard.writeText(b.closest('figure').querySelector('pre').textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
 });
 
 /* Which heading is being read. */
-const toc = [...document.querySelectorAll('#toc a')];
+const toc = [...document.querySelectorAll('#k-toc a')];
 if (toc.length) {
   let wait = 0;
   const heads = toc.map(a => $(decodeURIComponent(a.hash.slice(1))));
@@ -66,7 +70,7 @@ document.querySelectorAll('.filterable').forEach((box, i) => {
 
 /* Search. The index is loaded when the box opens for the first time. */
 let index, wait, at = 0;
-const dlg = $('dlg'), q = $('q'), hits = $('hits');
+const dlg = $('k-dlg'), q = $('k-q'), hits = $('k-hits');
 const load = () => wait ??= fetch(base + 'search.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(d => { index = d }).catch(e => { wait = null; throw e });
 const glyph = s => '<svg class="glyph" viewBox="0 0 104 104" aria-hidden="true">' + [...s].map((n, i) => `<path transform="translate(${4 + i % 3 * 34} ${4 + (i / 3 | 0) * 34})" d="${index.parts[n]}"/>`).join('') + '</svg>';
 const draw = () => {
@@ -90,7 +94,7 @@ const draw = () => {
       const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
       if (k >= 0) part = cut.split(re).map((z, j) => j % 2 ? `<mark>${esc(z)}</mark>` : esc(z)).join('');
     }
-    return `<a href="${esc(base + p.url + (h ? '#' + h.id : ''))}" class="${i ? '' : 'on'}">${glyph(p.sign)}<span><b>${esc(p.title)}${h ? ': ' + h.text : ''}</b><span>${part}</span></span></a>`;
+    return `<a href="${esc(base + p.url + (h ? '#' + h.id : ''))}" class="${i ? '' : 'on'}">${glyph(p.sign)}<span><b>${esc(p.title)}${h ? ': ' + esc(h.text) : ''}</b><span>${part}</span></span></a>`;
   }).join('') : '<p>No page has all of these words. Try fewer of them.</p>';
 };
 const find = () => {
@@ -98,15 +102,15 @@ const find = () => {
   if (!index) hits.innerHTML = '<p>Loading the pages…</p>';
   load().then(draw, () => hits.innerHTML = '<p>The search did not load. Check your connection and try again.</p>');
 };
-$('find').onclick = find;
+$('k-find').onclick = find;
 q.oninput = () => index && draw();
-dlg.onclick = e => { if (e.target === dlg || e.target.closest('#hits a')) dlg.close() };
+dlg.onclick = e => { if (e.target === dlg || e.target.closest('#k-hits a')) dlg.close() };
 addEventListener('keydown', e => {
   if ((e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) || (e.key === 'k' && (e.metaKey || e.ctrlKey))) {
     e.preventDefault();
     if (!dlg.open) find();
   } else if (e.key === 'Escape' && root.classList.contains('open')) {
-    menu(false); $('menu').focus();
+    menu(false); $('k-menu').focus();
   } else if (dlg.open) {
     const l = [...hits.querySelectorAll('a')];
     if (!l.length) return;

@@ -2,7 +2,7 @@
 {
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const scene=()=>{
-  const cv=document.getElementById('stone'),gl=cv.getContext('webgl',{antialias:false,powerPreference:'high-performance'});if(!gl)return;
+  const cv=document.getElementById('k-stone'),gl=cv.getContext('webgl',{antialias:false,powerPreference:'high-performance'});if(!gl)return;
   const fs=`precision highp float;uniform vec2 R,C,M;uniform float T,O,Z;
 float h1(vec3 p){p=fract(p*vec3(.1031,.1130,.1370)+.071);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}

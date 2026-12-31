@@ -35,6 +35,8 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
             let known = ["title", "tagline", "repo", "source", "out", "logo", "action"]
             let ok = false
             for k in known { if k == e.key { ok = true } }
+            if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
+            else if ok && doc.get_str(e.key) is .None { fail Problem { message: "kozuki.toml: ${e.key} has to be a text in quotes" } }
             if !ok { fail Problem { message: "kozuki.toml: there is no setting called \"${e.key}\"" } }
         }
     }
@@ -67,4 +69,11 @@ test "settings that are left out get defaults" {
 test "a misspelled setting is an error" {
     let e = try Config.parse("title = 'Ohara'\ntaglin = 'x'")
     assert e is .Err(p) && p.message.contains("taglin")
+}
+
+test "a setting of the wrong kind is an error" {
+    let e = try Config.parse("title = 'Ohara'\nout = ['public']")
+    assert e is .Err(p) && p.message.contains("out has to be")
+    let f = try Config.parse("title = 'Ohara'\n[action]\nlabel = 'x'\npage = 'y.md'")
+    assert f is .Err(p) && p.message.contains("[[action]]")
 }

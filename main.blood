@@ -45,11 +45,10 @@ pub fn main() -> u8 {
             return 2
         }
         try {
-            let b = build(c.dir)?
+            let b = build(c.dir, c.out)?
             if c.write {
-                let out = if c.out.is_empty() { b.out.clone() } else { c.out.clone() }
-                write(b, out)?
-                std.sys.Stdio.write_out("Wrote ${b.pages} pages to $out\n")?
+                write(b)?
+                std.sys.Stdio.write_out("Wrote ${b.pages} pages to ${b.out}\n")?
             } else {
                 std.sys.Stdio.write_out("${b.pages} pages, no mistakes\n")?
             }

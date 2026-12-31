@@ -17,7 +17,7 @@ test "a project becomes a site of plain files" {
     provide { std.sys.MemFs } {
         small_site("# A\n\n## One\n\nBack [home](../index.md#why).\n")?
         let b = build("/p")?
-        write(b, b.out)?
+        write(b)?
         assert b.pages == 2
         let a = std.sys.Fs.read_text("/p/site/start/a.html")?
         assert a.contains("<title>A &amp; B · Ohara</title>")
@@ -46,7 +46,48 @@ test "text of a page that looks like a key of the theme stays as it is" {
     provide { std.sys.MemFs } {
         small_site("# A\n\nWrite `{{NAME}}` here.\n")?
         let b = build("/p")?
-        write(b, b.out)?
+        write(b)?
         assert std.sys.Fs.read_text("/p/site/start/a.html")?.contains("<code>{{NAME}}</code>")
+    }
+}
+
+/// What `build` says is wrong, or an empty text.
+priv fn problem(dir: str, to: str) -> str needs { std.sys.Fs } {
+    try { build(dir, to)?; "" } catch { Problem { message } => message, std.sys.IoError { path, .. } => "io $path" }
+}
+
+test "a site never goes into its source, or over it" {
+    provide { std.sys.MemFs } {
+        small_site("# A\n")?
+        for to in ["/p/docs", "/p/docs/new/site", "/p", "/", "/p/x/../docs"] { assert problem("/p", to).contains("folder of its own") }
+        assert problem("/p", "/p/other/new") == ""
+        assert problem("/p", "/p/docs-site") == ""
+    }
+}
+
+test "a file that would replace one of the site is an error" {
+    for name in ["start/a.html", "search.json", "kozuki/kozuki.css"] {
+        provide { std.sys.MemFs } {
+            small_site("# A\n")?
+            put("/p/docs/$name", "old")?
+            assert problem("/p", "").contains("docs/$name")
+        }
+    }
+}
+
+test "a README can be the home page, but not next to an index" {
+    provide { std.sys.MemFs } {
+        put("/r/kozuki.toml", "title = 'R'")?
+        put("/r/docs/SUMMARY.md", "[R](README.md)\n[A](my%20page.md)\n")?
+        put("/r/docs/README.md", "# R\n\nLead.\n\n[a](my%20page.md)\n")?
+        put("/r/docs/my page.md", "# A\n\n[home](README.md) [too](index.html)\n")?
+        write(build("/r")?)?
+        let home = std.sys.Fs.read_text("/r/site/index.html")?
+        assert home.contains("<h1 id=\"r\">R</h1>")
+        assert home.contains("href=\"my%20page.html\"")
+        assert std.sys.Fs.read_text("/r/site/my page.html")?.contains("<a href=\"index.html\">too</a>")
+        put("/r/docs/index.md", "# I\n")?
+        put("/r/docs/SUMMARY.md", "[R](README.md)\n[I](index.md)\n")?
+        assert problem("/r", "").contains("would both become index.html")
     }
 }
