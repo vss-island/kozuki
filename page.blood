@@ -65,6 +65,11 @@ priv struct Writer {
     priv titled: bool
     /// How many quotes and lists are open.
     priv depth: u64
+    /// How many elements of raw HTML are open that can hold a heading.
+    priv boxes: u64
+    priv notes: Vec<Note>
+    /// Where each footnote starts in the HTML.
+    priv starts: Vec<u64>
     priv waiting: Option<kozuki.code.Block>
     priv used: Set<str>
 }
@@ -129,7 +134,7 @@ priv fn page_at(site: Site, file: str) -> str {
 }
 
 /// The address that `dest` has on the site. A link to another page is noted, so that it can be checked.
-priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
+priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> str {
     if has_scheme(dest) { return dest.clone() }
     let hash = dest.find("#") ?? dest.len()
     let query = dest[0..hash].find("?") ?? hash
@@ -159,7 +164,9 @@ priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
         let at = std.path.normalize(std.path.join(site.source, file))
         if !at.starts_with("..") {
             if file.starts_with("..") { p.outside.push(Link { to: at.clone(), anchor: "", written: dest.clone() }) }
-            let href = "${site.blob}/${kozuki.text.encode(at)}"
+            // The usual address of a file is a page about it, which can't be shown as a picture.
+            let blob = if picture { kozuki.text.swap_end(site.blob, "/blob/HEAD", "/raw/HEAD") } else { site.blob.clone() }
+            let href = "$blob/${kozuki.text.encode(at)}"
             href.push(tail)
             return href
         }
@@ -168,7 +175,7 @@ priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
     dest.clone()
 }
 
-priv fn put_inline(mut p: Page, site: Site, mut o: Inline, ev: md.Inline) {
+priv fn put_inline(mut p: Page, site: Site, notes: Vec<Note>, mut o: Inline, ev: md.Inline) {
     // What describes a picture is plain text, so only the words of it stay.
     if o.images > 0 {
         match ev {
@@ -194,7 +201,7 @@ priv fn put_inline(mut p: Page, site: Site, mut o: Inline, ev: md.Inline) {
             o.words.push(t)
         },
         .Code { text } => {
-            let t = std.text.from_utf8_slice(text) ?? ""
+            let t = unmark(std.text.from_utf8_slice(text) ?? "", notes)
             o.html.push("<code>${kozuki.text.escape(t)}</code>")
             o.words.push(t)
         },
@@ -220,7 +227,7 @@ priv fn put_inline(mut p: Page, site: Site, mut o: Inline, ev: md.Inline) {
         },
         .EndLink => o.html.push("</a>"),
         .Image { dest, .. } => {
-            let src = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? ""))
+            let src = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? "", true))
             o.images = 1
             o.html.push("<img loading=\"lazy\" src=\"$src\" alt=\"")
         },
@@ -252,7 +259,7 @@ priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inl
     let (end, own) = own_anchor((std.text.from_utf8_slice(source) ?? "").trim().clone())
     let text = if own.is_empty() { source } else { source[0..end] }
     let o = Inline { html: "", words: "", images: 0 }
-    inlines.parse(text) { ev => put_inline(mut w.page, site, mut o, ev) }
+    inlines.parse(text) { ev => put_inline(mut w.page, site, w.notes, mut o, ev) }
     let name = if !own.is_empty() { own } else if site.vitepress { kozuki.text.vitepress_anchor(o.words) } else { kozuki.text.anchor(o.words) }
     let id = name.clone()
     let n: u64 = 0
@@ -261,12 +268,13 @@ priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inl
     if level == 1 && !w.titled {
         w.titled = true
         w.page.top = id
+        if has_mark(o.html) { w.page.broken.push("${w.page.entry.file}: the title of a page can't have a footnote. Put it in the text") }
         return
     }
     w.page.words.push(" ${o.words}. ")
     if level == 2 {
         w.page.headings.push(Heading { id: id.clone(), text: o.words.clone() })
-        if w.home {
+        if w.home && w.depth == 0 && w.boxes == 0 {
             if w.in_section { w.page.html.push("</div></section>\n") }
             else { w.page.intro = std.mem.take(mut w.page.html) }
             w.in_section = true
@@ -275,7 +283,7 @@ priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inl
         }
     }
     // A link can't stand inside another one.
-    if o.html.contains("<a ") { w.page.html.push("<h$level id=\"$id\">${o.html}</h$level>\n"); return }
+    if o.html.contains("<a ") || has_mark(o.html) { w.page.html.push("<h$level id=\"$id\">${o.html}</h$level>\n"); return }
     w.page.html.push("<h$level id=\"$id\"><a href=\"#$id\">${o.html}</a></h$level>\n")
 }
 
@@ -302,7 +310,7 @@ priv fn align_of(a: md.Align) -> str {
 
 priv fn put_cell(mut w: Writer, site: Site, tag: str, class: str, cell: [u8], mut inlines: md.Inlines) {
     let o = Inline { html: "", words: "", images: 0 }
-    inlines.parse_cell(cell) { ev => put_inline(mut w.page, site, mut o, ev) }
+    inlines.parse_cell(cell) { ev => put_inline(mut w.page, site, w.notes, mut o, ev) }
     w.page.html.push("<$tag$class>${o.html}</$tag>")
     w.page.words.push("${o.words} ")
 }
@@ -337,7 +345,7 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
         let b = kozuki.code.Block {
             lang: kozuki.code.lang_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
             name: kozuki.code.name_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
-            text: std.text.from_utf8_slice(span.slice(text)) ?? ""
+            text: unmark(std.text.from_utf8_slice(span.slice(text)) ?? "", w.notes)
         }
         if b.lang == "mermaid" {
             settle(mut w, .None)
@@ -383,9 +391,9 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
         .Heading { level, text: span } => put_heading(mut w, site, level, span.slice(text), mut inlines),
         .Para { text: span, .. } => {
             let o = Inline { html: "", words: "", images: 0 }
-            inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, mut o, ev) }
+            inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, w.notes, mut o, ev) }
             w.page.words.push("${o.words} ")
-            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.page.lead.is_empty() { w.page.lead = o.html; return }
+            if w.home && !site.tagline && !w.in_section && w.depth == 0 && w.boxes == 0 && w.page.lead.is_empty() { w.page.lead = o.html; return }
             put_note(mut w, mut o)
             if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
             else if !o.html.is_empty() { w.page.html.push("<p>${o.html}</p>\n") }
@@ -393,6 +401,11 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
         .Rule => w.page.html.push("<hr>\n"),
         .Raw { text: span } => {
             let html = std.text.from_utf8_slice(span.slice(text)) ?? ""
+            if html.trim() == NOTE { w.starts.push(w.page.html.len()); return }
+            for tag in ["blockquote", "details", "div", "section"] {
+                w.boxes += html.split("<$tag").len() - 1
+                w.boxes -= std.num.min(w.boxes, html.split("</$tag>").len() - 1)
+            }
             note_ids(mut w.page, html)
             w.page.html.push(html)
             w.page.html.push("\n")
@@ -404,21 +417,61 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
     }
 }
 
+/// Gives the footnotes their numbers, and puts them below the text as one list.
+priv fn put_notes(mut w: Writer) {
+    if w.notes.is_empty() { return }
+    let whole = std.mem.take(mut w.page.html)
+    let parts: Vec<str> = []
+    for i in 0..w.starts.len() {
+        let end = if i + 1 < w.starts.len() { w.starts[i + 1] } else { whole.len() }
+        parts.push(whole[w.starts[i]..end].trim().clone())
+    }
+    let order: Vec<u64> = []
+    w.page.lead = number(w.page.lead, w.notes, mut order)
+    w.page.intro = number(w.page.intro, w.notes, mut order)
+    w.page.html = number(whole[0..if w.starts.is_empty() { whole.len() } else { w.starts[0] }], w.notes, mut order)
+    let list = ""
+    let at: u64 = 0
+    // A note can name another one, which then follows.
+    while at < order.len() {
+        let note = order[at]
+        at += 1
+        let id = kozuki.text.anchor(w.notes[note].name)
+        let html = if note < parts.len() { number(parts[note], w.notes, mut order) } else { "" }
+        html = kozuki.text.swap_end(html, "</li></ol>", "")
+        if html.starts_with("<ol>\n<li>") { html = html[9..html.len()].clone() }
+        let back = "<a class=\"back\" href=\"#note-$id-back\" aria-label=\"Back to the text\"></a>"
+        html = if html.ends_with("</p>\n") { kozuki.text.swap_end(html, "</p>\n", " $back</p>\n") }
+            else if html.ends_with("\n") || html.ends_with("</figure>") { "$html<p>$back</p>\n" }
+            else { "$html $back" }
+        let (open, rest) = if html.starts_with("<p>") { ("<p>", html[3..html.len()].clone()) } else { ("", html) }
+        list.push("<li>$open<span id=\"note-$id\"></span>$rest</li>\n")
+        for a in ["note-$id", "note-$id-back"] { w.page.anchors.push(a.clone()) }
+    }
+    for i in 0..w.notes.len() {
+        let named = false
+        for o in order { if o == i { named = true } }
+        if !named { w.page.broken.push("${w.page.entry.file}: nothing refers to the footnote \"${w.notes[i].name}\"") }
+    }
+    if !list.is_empty() { w.page.html.push("<div class=\"notes\">\n<ol>\n$list</ol>\n</div>\n") }
+}
+
 /// Reads the Markdown of `entry`.
 pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
     let url = url_of(entry.file)
+    let ready = prepare(source)
     let w = Writer {
         page: Page {
             entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], outside: [], words: "", broken: []
         }
-        home, in_section: false, titled: false, depth: 0, waiting: .None, used: Set.new()
+        home, in_section: false, titled: false, depth: 0, boxes: 0, notes: ready.notes, starts: [], waiting: .None, used: Set.new()
     }
-    let ready = prepare(source)
     for why in ready.wrong { w.page.broken.push("${w.page.entry.file}: $why") }
     md.parse_events(ready.text, .Gfm) { batch, mut inlines =>
         for at in 0..batch.events.len() { put_block(mut w, site, batch, at, mut inlines) }
     }
     settle(mut w, .None)
+    put_notes(mut w)
     if w.in_section { w.page.html.push("</div></section>\n") }
     w.page
 }

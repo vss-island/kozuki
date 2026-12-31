@@ -87,6 +87,7 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
 
 - **Diagrams** in a code block with the language `mermaid`. They become pictures when the site is built.
 - **Boxes of VitePress:** `::: tip Title` up to a line of `:::`. There are `info`, `tip`, `warning`, `danger` and `details`.
+  A box in a list needs the indent of its list item.
 - **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
   <code>```json [config.json]</code>.
 

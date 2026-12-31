@@ -48,7 +48,7 @@ pub fn fill(template: str, values: [(str, str)]) -> str {
     out
 }
 
-priv fn nav(pages: Vec<Page>, current: Page) -> str {
+priv fn nav(c: Config, pages: Vec<Page>, current: Page) -> str {
     let out = ""
     let section = ""
     let open = false
@@ -62,7 +62,9 @@ priv fn nav(pages: Vec<Page>, current: Page) -> str {
             if !section.is_empty() { out.push("<h2>${kozuki.text.escape(section)}</h2>") }
         }
         let mark = if p.url == current.url { " aria-current=\"page\"" } else { "" }
-        out.push("<a href=\"${kozuki.text.escape(kozuki.text.link_between(current.url, p.url))}\"$mark>${kozuki.text.escape(p.entry.title)}</a>")
+        // The page for missing addresses is shown in every folder, so its links start at the top of the server.
+        let href = if current.url == "404.html" { "${c.base}${kozuki.text.encode(p.url)}" } else { kozuki.text.link_between(current.url, p.url) }
+        out.push("<a href=\"${kozuki.text.escape(href)}\"$mark>${kozuki.text.escape(p.entry.title)}</a>")
     }
     if open { out.push("</div>") }
     out
@@ -125,7 +127,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
     let foot = if c.repo.is_empty() { "" } else { "<a href=\"${kozuki.text.escape(c.repo)}\">Source</a>" }
     let lead = if c.tagline.is_empty() { p.lead.clone() } else { kozuki.text.escape(c.tagline) }
     fill(kozuki.theme.HOME, [
-        ("NAV", nav(pages, p)),
+        ("NAV", nav(c, pages, p)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
         ("SEED", "${seed(c.title)}"),
@@ -139,9 +141,9 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
 
 priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
     let source = if c.repo.is_empty() || p.url == "404.html" { "" }
-        else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/HEAD/${kozuki.text.encode(std.path.normalize("${c.source}/${p.entry.file}"))}\">This page on GitHub</a></p>" }
+        else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/HEAD/${kozuki.text.encode(std.path.normalize(std.path.join(c.folder, "${c.source}/${p.entry.file}")))}\">This page on GitHub</a></p>" }
     fill(kozuki.theme.PAGE, [
-        ("NAV", nav(pages, p)),
+        ("NAV", nav(c, pages, p)),
         ("SECTION", kozuki.text.escape(p.entry.section)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(p.entry.title)),
@@ -168,11 +170,10 @@ priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
 
 priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let home = p.url == "index.html"
-    let root = kozuki.text.to_root(p.url)
+    let root = if p.url == "404.html" { kozuki.text.escape(c.base) } else { kozuki.text.to_root(p.url) }
     let name = kozuki.text.escape(c.title)
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
-        ("BASE", if p.url == "404.html" { "<base href=\"${kozuki.text.escape(c.base)}\">\n" } else { "" }),
         ("ROOT", root.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
@@ -247,6 +248,22 @@ priv fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
+/// The top of the repository that `dir` is in, and the way from there to `dir`. Without a repository, `dir` is the top.
+priv fn repository(dir: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let here = real(std.path.normalize(dir))?
+    let top = here.clone()
+    while true {
+        if std.sys.Fs.exists(std.path.join(top, ".git"))? {
+            let from = if top.ends_with("/") { top.len() } else { top.len() + 1 }
+            return (top, if from < here.len() { here[from..here.len()].clone() } else { "" })
+        }
+        let parent = std.path.parent(top) ?? ""
+        if parent.is_empty() || parent == top { return (dir.clone(), "") }
+        top = parent
+    }
+    (dir.clone(), "")
+}
+
 priv fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
 
 /// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
@@ -254,6 +271,8 @@ priv fn under(path: str, folder: str) -> bool { path == folder || folder == "/" 
 pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
     let c = Config.parse(read(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
     let source = std.path.normalize(std.path.join(dir, c.source))
+    let (top, folder) = repository(dir)?
+    c.folder = folder
     let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
     let (from, target) = (real(source)?, real(out)?)
     if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
@@ -263,7 +282,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
     let site = Site {
         files: Set.new(), pages: Map.new(), assets: Set.new(), others: Set.new()
         blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
-        source: c.source.clone()
+        source: std.path.join(c.folder, c.source)
         vitepress: c.vitepress
         tagline: !c.tagline.is_empty()
     }
@@ -293,7 +312,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
     let there: Map<str, bool> = Map.new()
     for p in pages {
         for l in p.outside {
-            if there.lookup(l.to) is .None { there.insert(l.to.clone(), std.sys.Fs.exists(std.path.join(dir, l.to))?) }
+            if there.lookup(l.to) is .None { there.insert(l.to.clone(), std.sys.Fs.exists(std.path.join(top, l.to))?) }
             if !(there.lookup(l.to) ?? false) { wrong.push("${p.entry.file}: \"${l.written}\" leads to nothing") }
         }
     }
@@ -306,7 +325,8 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
     ]
     for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
     if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(c, pages, logo) }) }
-    for r in c.redirects {
+    for given in c.redirects {
+        let r = Redirect { from: std.path.normalize(given.from), page: given.page.clone() }
         if !site.files.contains(r.page) { fail Problem { message: "kozuki.toml: the redirect of ${r.from} leads to ${r.page}, which isn't in SUMMARY.md" } }
         if !r.from.ends_with(".html") || r.from.starts_with("/") || r.from.contains("..") { fail Problem { message: "kozuki.toml: the redirect of ${r.from} has to be an address such as old/page.html" } }
         for f in files { if f.path == r.from { fail Problem { message: "kozuki.toml: ${r.from} is a page, so it can't be a redirect" } } }

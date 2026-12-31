@@ -154,3 +154,50 @@ test "a page with a footnote, a box and a diagram" {
     assert p.html.contains("<figure class=\"diagram\"")
     assert p.html.contains("<span id=\"note-1\"></span>note <a class=\"back\"")
 }
+
+test "footnotes become a list at the end" {
+    let p = page_of("start/a.md", "A[^one] and B[^2], again[^one], `[^2]`, \\[^2] and [^gone].\n\n[^2]: Two.\n[^one]: One\n  goes on.\n\n    Also this.\n\nEnd\n", false)
+    assert p.broken.is_empty()
+    assert p.html.contains("A<sup><a href=\"#note-one\" id=\"note-one-back\">1</a></sup>")
+    assert p.html.contains("again<sup><a href=\"#note-one\">1</a></sup>, <code>[^2]</code>, [^2] and [^gone].")
+    assert p.html.contains("<li><p><span id=\"note-one\"></span>One\ngoes on.</p>\n<p>Also this. <a class=\"back\"")
+    assert p.html.contains("<li><span id=\"note-2\"></span>Two. <a")
+    assert p.html.contains("<p>End</p>")
+}
+
+test "a footnote can end with code, and name another one" {
+    let p = page_of("start/a.md", "A[^a]\n\n[^c]: Last [x].\n[^b]: Second[^c]\n[^a]: First[^b]\n\n    ```sh\n    ls\n    ```\n\n[x]: https://x.test\n", false)
+    assert p.broken.is_empty()
+    assert p.html.contains("</figure><p><a class=\"back\" href=\"#note-a-back\"")
+    assert p.html.contains("Second<sup><a href=\"#note-c\" id=\"note-c-back\">3</a></sup>")
+    assert p.html.contains("Last <a href=\"https://x.test\">x</a>. <a class=\"back\"")
+    assert p.html.split("class=\"back\"").len() == 4
+}
+
+test "footnotes stay as they are written in every kind of code" {
+    let p = page_of("start/a.md", "A[^1]\n\n    in[^1]\n\n> ```\n> quoted[^1]\n> ```\n\n`two\nlines[^1]`\n\n- ```\n  item[^1]\n  ```\n\n[^1]: x\n", false)
+    assert p.broken.is_empty()
+    for t in ["in[^1]", "quoted[^1]", "two lines[^1]", "item[^1]"] { assert p.html.contains(t) }
+    assert p.html.split("<sup>").len() == 2
+}
+
+test "a footnote in a heading leaves its anchor alone" {
+    let p = page_of("start/a.md", "# A\n\n## Title[^1]\n\n[^1]: x\n", false)
+    assert p.html.contains("<h2 id=\"title\">Title<sup>")
+    assert p.headings[0].text == "Title"
+}
+
+test "a footnote that nothing names is reported" {
+    assert page_of("start/a.md", "[^a]: Unused\n", false).broken[0].contains("\"a\"")
+}
+
+test "a heading in a box of the home page starts no section" {
+    let p = page_of("index.md", "# N\n\nLead\n\n## One\n\n::: tip\n## In\n\nText\n:::\n\n## Two\n", true)
+    assert p.html.split("<section>").len() == 3
+    assert p.html.contains("<p>Text</p>\n</blockquote>")
+}
+
+test "boxes after code in a list are still boxes" {
+    let p = page_of("start/a.md", "- ```sh\n  ls\n  ```\n\n::: tip\nHi\n:::\n", false)
+    assert p.html.contains("<blockquote class=\"tip\">")
+}
