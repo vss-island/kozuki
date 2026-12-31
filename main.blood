@@ -1,0 +1,69 @@
+/// Kozuki turns a folder of Markdown into a documentation website.
+namespace kozuki
+
+priv const HELP: str = """
+Kozuki turns a folder of Markdown into a documentation website.
+
+  kozuki build [DIR]        Write the site of the project in DIR (default: this folder)
+  kozuki build --out OUT    Write it to OUT instead of the folder that kozuki.toml names
+  kozuki check [DIR]        Look for broken links and other mistakes, and write nothing
+
+The project needs a kozuki.toml and a SUMMARY.md. The README has an example of both.
+"""
+
+priv struct Command {
+    priv write: bool
+    priv dir: str
+    priv out: str
+}
+
+priv fn parse(args: Vec<str>) -> Option<Command> {
+    if args.is_empty() { return .None }
+    let write = args[0] == "build"
+    if !write && args[0] != "check" { return .None }
+    let dir = ""
+    let out = ""
+    let i: u64 = 1
+    while i < args.len() {
+        if args[i] == "--out" && write && i + 1 < args.len() { out = args[i + 1].clone(); i += 1 }
+        else if args[i].starts_with("-") || !dir.is_empty() { return .None }
+        else { dir = args[i].clone() }
+        i += 1
+    }
+    .Some(Command { write, dir: if dir.is_empty() { "." } else { dir }, out })
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help") {
+            std.sys.Stdio.write_out(HELP) ?? ()
+            return 0
+        }
+        let .Some(c) = parse(args) else {
+            std.sys.Stdio.eprintln(HELP)
+            return 2
+        }
+        try {
+            let b = build(c.dir)?
+            if c.write {
+                let out = if c.out.is_empty() { b.out.clone() } else { c.out.clone() }
+                write(b, out)?
+                std.sys.Stdio.write_out("Wrote ${b.pages} pages to $out\n")?
+            } else {
+                std.sys.Stdio.write_out("${b.pages} pages, no mistakes\n")?
+            }
+            0
+        } catch {
+            Problem { message } => { std.sys.Stdio.eprintln(message); 1 },
+            std.sys.IoError { path, kind, .. } => { std.sys.Stdio.eprintln("$path: $kind"); 1 },
+        }
+    }
+}
+
+test "the command line" {
+    assert parse(["build"]) is .Some(c) && c.write && c.dir == "."
+    assert parse(["build", "docs", "--out", "x"]) is .Some(c) && c.dir == "docs" && c.out == "x"
+    assert parse(["check", "--out", "x"]) is .None
+    assert parse(["serve"]) is .None
+}

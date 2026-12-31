@@ -1,0 +1,54 @@
+/// `SUMMARY.md`: the pages of a site, in order. It is the same file that mdBook reads.
+namespace kozuki
+
+/// One page of the list, before it is read.
+pub struct Entry {
+    pub section: str
+    pub title: str
+    /// The Markdown file, counted from the source folder.
+    pub file: str
+}
+
+pub fn entries(summary: str) -> Vec<Entry> fails { Problem } {
+    let out: Vec<Entry> = []
+    let seen: Set<str> = Set.new()
+    let section = ""
+    let first = true
+    let n: u64 = 0
+    for line in summary.lines() {
+        n += 1
+        let t = line.trim()
+        if t.starts_with("# ") {
+            // The first heading is the title of the list itself.
+            if !first { section = t[2..t.len()].trim() }
+            first = false
+            continue
+        }
+        let at = t.find("](") ?? t.len()
+        if at == t.len() { continue }
+        let open = t.find("[") ?? 0
+        let close = t.find_from(")", at) ?? t.len()
+        let title = t[open + 1..at].clone()
+        let file = std.path.normalize(t[at + 2..close].clone())
+        // A page without a file is a draft in mdBook.
+        if at + 2 == close { continue }
+        if !file.ends_with(".md") || file.starts_with("..") { fail Problem { message: "SUMMARY.md:$n: \"$file\" is not a Markdown file of these docs" } }
+        if !seen.insert(file.clone()) { fail Problem { message: "SUMMARY.md:$n: \"$file\" is listed twice" } }
+        out.push(Entry { section: section.clone(), title, file })
+    }
+    if out.is_empty() { fail Problem { message: "SUMMARY.md has no pages. Add one, such as - [Install](install.md)" } }
+    out
+}
+
+test "pages keep their order and section" {
+    let e = entries("# Summary\n\n[Home](index.md)\n\n# Start\n\n- [Install](start/install.md)\n- [Later]()\n")?
+    assert e.len() == 2
+    assert e[0].section == ""
+    assert e[1].section == "Start"
+    assert e[1].file == "start/install.md"
+}
+
+test "a page that is listed twice is an error" {
+    let e = try entries("[A](a.md)\n[B](a.md)")
+    assert e is .Err(p) && p.message.contains("twice")
+}

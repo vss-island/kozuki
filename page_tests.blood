@@ -1,0 +1,69 @@
+namespace kozuki
+
+priv fn site_of(files: Vec<str>) -> Site {
+    let s = Site { files: Set.new(), assets: Set.new(), blob: "https://example.com/blob/HEAD", source: "docs" }
+    for f in files { s.files.insert(f.clone()) }
+    s.assets.insert("images/a.png")
+    s
+}
+
+priv fn page_of(file: str, source: str, home: bool) -> Page {
+    render(Entry { section: "", title: "T", file: file.clone() }, source, site_of(["index.md", "start/a.md", "guides/b.md"]), home)
+}
+
+test "links between Markdown files become links between pages" {
+    let p = page_of("start/a.md", "# A\n\nSee [b](../guides/b.md#the-rule) and ![x](../images/a.png)\n", false)
+    assert p.html.contains("href=\"../guides/b.html#the-rule\"")
+    assert p.html.contains("src=\"../images/a.png\"")
+    assert p.broken.len() == 0
+}
+
+test "a link to nothing is reported with its file" {
+    let p = page_of("start/a.md", "[x](gone.md)\n", false)
+    assert p.broken.len() == 1
+    assert p.broken[0].starts_with("start/a.md:")
+}
+
+test "a file outside the docs is shown in the repository" {
+    let p = page_of("start/a.md", "[x](../../src/main.rs)\n", false)
+    assert p.html.contains("https://example.com/blob/HEAD/src/main.rs")
+}
+
+test "an anchor that no heading has is reported" {
+    let a = page_of("start/a.md", "[x](../guides/b.md#no)\n", false)
+    let b = page_of("guides/b.md", "# B\n\n## Yes\n", false)
+    let found = broken_links([a, b])
+    assert found.len() == 1
+    assert found[0].contains("#no")
+}
+
+test "a repeated heading gets an anchor of its own" {
+    let p = page_of("start/a.md", "# A\n\n## Same\n\n## Same\n", false)
+    assert p.anchors[0] == "same"
+    assert p.anchors[1] == "same-1"
+}
+
+test "a result joins the statement before it" {
+    let p = page_of("start/a.md", "```sql\nBEGIN;\n```\n\n```sql\nSELECT 1;\n```\n\n```text\n1\n```\n", false)
+    assert p.html.split("<figure").len() == 3
+    assert p.html.contains("class=\"res\"")
+}
+
+test "nested lists close in order" {
+    let p = page_of("start/a.md", "- a\n  - b\n- c\n", false)
+    assert p.html == "<ul>\n<li>a<ul>\n<li>b</li></ul>\n</li>\n<li>c</li></ul>\n"
+}
+
+test "tables keep their cells" {
+    let p = page_of("start/a.md", "| A | B |\n| --- | --: |\n| `x\\|y` | 2 |\n", false)
+    assert p.html.contains("<code>x|y</code>")
+    assert p.html.contains("<td class=\"right\">2</td>")
+}
+
+test "a home page is split into its lead, its start and its sections" {
+    let p = page_of("index.md", "<div class=\"hero\">\n\n# Name\n\nWhat it is.\n\n</div>\n\n> Status\n\n## One\n\nText\n\n## Two\n", true)
+    assert p.lead == "What it is."
+    assert p.intro.contains("Status")
+    assert !p.intro.contains("hero")
+    assert p.html.split("<section>").len() == 3
+}

@@ -1,0 +1,302 @@
+/// One page: Markdown in, HTML out, together with what the rest of the site has to know about it.
+namespace kozuki
+
+pub struct Heading {
+    pub id: str
+    /// The heading as HTML text, already escaped.
+    pub text: str
+}
+
+/// A link that has to lead somewhere, checked once all pages are known.
+pub struct Link {
+    pub to: str
+    pub anchor: str
+    /// How the link is written in the Markdown.
+    pub written: str
+}
+
+pub struct Page {
+    pub entry: Entry
+    pub url: str
+    /// The first paragraph of a home page, which its picture carries.
+    pub lead: str
+    /// What stands between that paragraph and the first heading of a home page.
+    pub intro: str
+    pub html: str
+    /// Headings of the second level.
+    pub headings: Vec<Heading>
+    /// Every anchor of the page.
+    pub anchors: Vec<str>
+    pub links: Vec<Link>
+    /// The words of the page, for the search.
+    pub words: str
+    pub broken: Vec<str>
+}
+
+/// What a page may link to.
+pub struct Site {
+    /// The Markdown files that are pages.
+    pub files: Set<str>
+    /// Other files of the source folder, such as pictures. They are copied as they are.
+    pub assets: Set<str>
+    /// The address that files outside the docs have, without a slash at the end, or empty.
+    pub blob: str
+    /// The source folder, counted from the top of the repository.
+    pub source: str
+}
+
+priv struct Writer {
+    priv page: Page
+    /// The home page puts its sections in bands and leaves out its first heading.
+    priv home: bool
+    priv in_section: bool
+    priv titled: bool
+    priv waiting: Option<kozuki.code.Block>
+    priv used: Map<str, u64>
+}
+
+pub fn url_of(file: str) -> str { kozuki.text.swap_end(file, ".md", ".html") }
+
+priv fn has_scheme(dest: str) -> bool {
+    dest.starts_with("//") || dest.starts_with("https:") || dest.starts_with("http:") || dest.starts_with("mailto:")
+}
+
+/// The address that `dest` has on the site. A link to another page is noted, so that it can be checked.
+priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
+    if has_scheme(dest) { return dest.clone() }
+    let hash = dest.find("#") ?? dest.len()
+    let path = dest[0..hash].clone()
+    let anchor = if hash < dest.len() { dest[hash + 1..dest.len()].clone() } else { "" }
+    if path.is_empty() {
+        p.links.push(Link { to: p.entry.file.clone(), anchor, written: dest.clone() })
+        return dest.clone()
+    }
+    let file = std.path.normalize(std.path.join(kozuki.text.folder(p.entry.file), path))
+    let as_md = kozuki.text.swap_end(file, ".html", ".md")
+    if site.files.contains(as_md) {
+        let href = kozuki.text.link_between(p.url, url_of(as_md))
+        if hash < dest.len() { href.push("#$anchor") }
+        p.links.push(Link { to: as_md, anchor, written: dest.clone() })
+        return href
+    }
+    if site.assets.contains(file) { return kozuki.text.link_between(p.url, file) }
+    if file.starts_with("..") && !site.blob.is_empty() {
+        let at = std.path.normalize(std.path.join(site.source, file))
+        if !at.starts_with("..") {
+            let href = "${site.blob}/$at"
+            if hash < dest.len() { href.push("#$anchor") }
+            return href
+        }
+    }
+    p.broken.push("${p.entry.file}: \"$dest\" leads to nothing")
+    dest.clone()
+}
+
+priv fn put_inline(mut p: Page, site: Site, mut html: str, mut words: str, ev: md.Inline) {
+    match ev {
+        .Text { text } => {
+            let t = std.text.from_utf8_slice(text) ?? ""
+            html.push(kozuki.text.escape(t))
+            words.push(t)
+        },
+        .Code { text } => {
+            let t = std.text.from_utf8_slice(text) ?? ""
+            html.push("<code>${kozuki.text.escape(t)}</code>")
+            words.push(t)
+        },
+        .Html { text } => html.push(std.text.from_utf8_slice(text) ?? ""),
+        .Autolink { kind, text, .. } => {
+            let t = kozuki.text.escape(std.text.from_utf8_slice(text) ?? "")
+            let before = match kind { .Email => "mailto:", .Www => "https://", .Uri | .Address => "" }
+            html.push("<a href=\"$before$t\">$t</a>")
+            words.push(t)
+        },
+        .Open { tag } => html.push(match tag { .Em => "<em>", .Strong => "<strong>", .Del => "<del>" }),
+        .Close { tag } => html.push(match tag { .Em => "</em>", .Strong => "</strong>", .Del => "</del>" }),
+        .Link { dest, title, .. } => {
+            let href = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? ""))
+            html.push("<a href=\"$href\"")
+            if title is .Some(t) { html.push(" title=\"${kozuki.text.escape(std.text.from_utf8_slice(t) ?? "")}\"") }
+            html.push(">")
+        },
+        .EndLink => html.push("</a>"),
+        .Image { dest, .. } => {
+            let src = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? ""))
+            html.push("<img loading=\"lazy\" src=\"$src\" alt=\"")
+        },
+        .EndImage => html.push("\">"),
+        .Break { kind } => {
+            html.push(match kind { .Soft => "\n", .Hard => "<br>\n" })
+            words.push(" ")
+        },
+    }
+}
+
+/// Writes the code block that waits for its result.
+priv fn settle(mut w: Writer, result: Option<kozuki.code.Block>) {
+    let b = std.mem.take(mut w.waiting)
+    if b is .Some(block) { w.page.html.push(kozuki.code.figure(block, result)) }
+}
+
+priv fn put_heading(mut w: Writer, site: Site, level: u64, text: [u8], mut inlines: md.Inlines) {
+    let html = ""
+    let words = ""
+    inlines.parse(text) { ev => put_inline(mut w.page, site, mut html, mut words, ev) }
+    if level == 1 && !w.titled {
+        w.titled = true
+        return
+    }
+    let id = kozuki.text.anchor(words)
+    let n = w.used.lookup(id) ?? 0
+    w.used.insert(id.clone(), n + 1)
+    if n > 0 { id = "$id-$n" }
+    w.page.anchors.push(id.clone())
+    w.page.words.push(" $words. ")
+    if level == 2 {
+        w.page.headings.push(Heading { id: id.clone(), text: kozuki.text.escape(words) })
+        if w.home {
+            if w.in_section { w.page.html.push("</div></section>\n") }
+            else { w.page.intro = std.mem.take(mut w.page.html) }
+            w.in_section = true
+            w.page.html.push("<section><h2 id=\"$id\">$html</h2><div class=\"body\">")
+            return
+        }
+    }
+    w.page.html.push("<h$level id=\"$id\"><a href=\"#$id\">$html</a></h$level>\n")
+}
+
+priv fn align_of(a: md.Align) -> str {
+    match a {
+        .Left => " class=\"left\"",
+        .Center => " class=\"center\"",
+        .Right => " class=\"right\"",
+        .None => "",
+    }
+}
+
+priv fn put_cell(mut w: Writer, site: Site, tag: str, class: str, cell: [u8], mut inlines: md.Inlines) {
+    let html = ""
+    let words = ""
+    inlines.parse_cell(cell) { ev => put_inline(mut w.page, site, mut html, mut words, ev) }
+    w.page.html.push("<$tag$class>$html</$tag>")
+    w.page.words.push("$words ")
+}
+
+priv fn put_table(mut w: Writer, site: Site, text: [u8], columns: [md.TableColumn], body: u64, mut inlines: md.Inlines) {
+    w.page.html.push("<div class=\"scroll\" tabindex=\"0\"><table><thead><tr>")
+    for c in columns { put_cell(mut w, site, "th", align_of(c.align), c.cell.slice(text), mut inlines) }
+    w.page.html.push("</tr></thead><tbody>")
+    let at = body
+    let cells: Vec<md.Span> = []
+    while at < text.len() {
+        let end = std.bytes.find_byte(text, at, text.len(), '\n')
+        let row = text[at..end]
+        at = end + 1
+        if row.len() == 0 { continue }
+        cells.clear()
+        md.split_table_row(row, mut cells)
+        w.page.html.push("<tr>")
+        for i in 0..columns.len() {
+            let cell: [u8] = if i < cells.len() { cells[i].slice(row) } else { row[0..0] }
+            put_cell(mut w, site, "td", align_of(columns[i].align), cell, mut inlines)
+        }
+        w.page.html.push("</tr>\n")
+    }
+    w.page.html.push("</tbody></table></div>\n")
+}
+
+priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlines: md.Inlines) {
+    let text = batch.text
+    let event = batch.events[at]
+    if event is .Code { info, text: span } {
+        let b = kozuki.code.Block {
+            lang: kozuki.code.lang_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
+            text: std.text.from_utf8_slice(span.slice(text)) ?? ""
+        }
+        w.page.words.push(" ${b.text} ")
+        if w.waiting is .Some(first) && kozuki.code.answers(first, b) {
+            settle(mut w, .Some(b))
+        } else {
+            settle(mut w, .None)
+            w.waiting = .Some(b)
+        }
+        return
+    }
+    settle(mut w, .None)
+    match event {
+        .Quote { count } => for _ in 0..count { w.page.html.push("<blockquote>") },
+        .EndQuote { count } => for _ in 0..count { w.page.html.push("</blockquote>\n") },
+        .Item { kind, position, task } => {
+            if position is .First { .. } {
+                match kind {
+                    .Bullet => w.page.html.push("<ul>\n"),
+                    .Ordered { start } => if start == 1 { w.page.html.push("<ol>\n") } else { w.page.html.push("<ol start=\"$start\">\n") },
+                }
+            }
+            w.page.html.push("<li>")
+            match task {
+                .Checked => w.page.html.push("<input type=\"checkbox\" checked disabled> "),
+                .Unchecked => w.page.html.push("<input type=\"checkbox\" disabled> "),
+                .None => (),
+            }
+        },
+        .EndItem => w.page.html.push("</li>\n"),
+        .EndList { kind, count } => {
+            for _ in 0..count { w.page.html.push(if kind is .Bullet { "</li></ul>\n" } else { "</li></ol>\n" }) }
+        },
+        .Heading { level, text: span } => put_heading(mut w, site, level, span.slice(text), mut inlines),
+        .Para { text: span, .. } => {
+            let html = ""
+            let words = ""
+            inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, mut html, mut words, ev) }
+            w.page.words.push("$words ")
+            if w.home && !w.in_section && w.page.lead.is_empty() { w.page.lead = html; return }
+            if md.is_tight_para(batch.events, at) { w.page.html.push(html) } else { w.page.html.push("<p>$html</p>\n") }
+        },
+        .Rule => w.page.html.push("<hr>\n"),
+        .Raw { text: span } => {
+            // The picture of the home page takes the place of what a project drew there itself.
+            if w.home && !w.in_section { return }
+            w.page.html.push(std.text.from_utf8_slice(span.slice(text)) ?? "")
+            w.page.html.push("\n")
+        },
+        .Table { text: span, layout } => {
+            put_table(mut w, site, span.slice(text), batch.columns[layout.start..layout.end], layout.body, mut inlines)
+        },
+        .Code { .. } => (),
+    }
+}
+
+/// Reads the Markdown of `entry`.
+pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
+    let url = url_of(entry.file)
+    let w = Writer {
+        page: Page {
+            entry, url, lead: "", intro: "", html: "", headings: [], anchors: [], links: [], words: "", broken: []
+        }
+        home, in_section: false, titled: false, waiting: .None, used: Map.new()
+    }
+    md.parse_events(source, .Gfm) { batch, mut inlines =>
+        for at in 0..batch.events.len() { put_block(mut w, site, batch, at, mut inlines) }
+    }
+    settle(mut w, .None)
+    if w.in_section { w.page.html.push("</div></section>\n") }
+    w.page
+}
+
+/// What is wrong with the links of `pages`, one line for each.
+pub fn broken_links(pages: Vec<Page>) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in pages {
+        for b in p.broken { out.push(b.clone()) }
+        for l in p.links {
+            if l.anchor.is_empty() { continue }
+            for q in pages {
+                if q.entry.file == l.to && !q.anchors.contains(l.anchor) {
+                    out.push("${p.entry.file}: \"${l.written}\" names a heading that ${q.entry.file} doesn't have")
+                }
+            }
+        }
+    }
+    out
+}
