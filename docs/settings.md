@@ -11,8 +11,35 @@ misspelled one can't go unnoticed.
 | `source` | `"docs"` | The folder with `SUMMARY.md` |
 | `out` | `"site"` | Where the site goes. It can't be inside `source` |
 | `logo` | none | An SVG inside the source folder |
+| `symbol` | `"stone"` | What the picture of the home page shows. See [symbols and themes](#symbols-and-themes) |
+| `theme` | `"blood"` | The colours of the whole site |
 | `base` | none | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
 | `anchors` | `"mdbook"` | How headings get their addresses. `"vitepress"` makes them the way VitePress does |
+
+## Symbols and themes
+
+The home page shows a symbol over a calm sea. Each one comes apart and closes again. For readers who prefer reduced
+motion, it stands still.
+
+| `symbol` | What it shows |
+| --- | --- |
+| `"stone"` | A carved cube that splits into shards |
+| `"tree"` | A tree with a crown of carved blocks |
+| `"tortoise"` | A tortoise with branches that grow out of its shell |
+| `"apple"` | An apple of metal ribs around a glowing core |
+| `"neuron"` | A neuron that sends signals to the nodes around it |
+| `"owl"` | An owl that spreads its wings |
+
+A theme colours every page, in light and dark. Any theme goes with any symbol:
+
+| `theme` | Colours |
+| --- | --- |
+| `"blood"` | Red and ice |
+| `"forest"` | Green and pale gold |
+| `"ember"` | Burnt orange and ice |
+| `"lagoon"` | Teal and pale gold |
+| `"cobalt"` | Blue and ice |
+| `"orchid"` | Violet and ice |
 
 ## Buttons
 
