@@ -1,3 +1,4 @@
+/*! Kozuki, MIT License: see license.txt in this folder. */
 /* The other colours come from the theme of the site, and Kozuki puts them at the end of this file. */
 :root{color-scheme:light dark;--err:#ff9c94;--bad:#b10019;
 --disp:Anybody,"Arial Black",sans-serif;--mono:"Geist Mono",ui-monospace,Menlo,monospace}

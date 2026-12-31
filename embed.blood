@@ -2,13 +2,14 @@
 /// program carries its theme with it. Run it after every change of those files.
 namespace kozuki.embed
 
-pub const FILES: [(str, str); 6] = [
+pub const FILES: [(str, str); 7] = [
     ("SHELL", "shell.html"),
     ("HOME", "home.html"),
     ("PAGE", "page.html"),
     ("CSS", "kozuki.css"),
     ("JS", "kozuki.js"),
     ("STONE", "stone.js"),
+    ("LICENSE", "license.txt"),
 ]
 
 /// What a project's own theme can use. These files go to the compiler together with it.

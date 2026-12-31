@@ -67,7 +67,7 @@ test "a site never goes into its source, or over it" {
 }
 
 test "a file that would replace one of the site is an error" {
-    for name in ["start/a.html", "search.json", "kozuki/kozuki.css"] {
+    for name in ["start/a.html", "search.json", "kozuki/kozuki.css", "kozuki/license.txt"] {
         provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
             small_site("# A\n")?
             put("/p/docs/$name", "old")?

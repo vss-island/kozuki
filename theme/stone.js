@@ -1,3 +1,4 @@
+/*! Kozuki, MIT License: see license.txt in this folder. */
 /* The picture of the home page: the symbol of a project in a landscape. It comes apart and locks back together. */
 {
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
@@ -5,6 +6,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)');
 /* The theme of the site comes before this file, as `look`. Its shader says where the symbol floats (at), how big it gets
    (reach, squared), its shape (map) and its surface (skin). One that has work to do once for every pixel does it in pre.
    T is the time, and O goes from 0 (whole) to about .5 (apart). The ground is at y = -1.95. */
+/* h, and h1 further down: Hash without Sine, copyright (c) 2014 David Hoskins, MIT License. */
 const ground=`precision highp float;uniform vec2 R,C,M;uniform float T,Z;uniform sampler2D A,B;
 float sq(float x){return x*x;}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
