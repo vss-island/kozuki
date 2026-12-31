@@ -1,0 +1,480 @@
+/// Formulas in the language of TeX, as MathML. Browsers draw that by themselves, without a script.
+namespace kozuki.formula
+
+/// A formula of a page: its source, and whether it stands on a line of its own.
+pub struct Formula {
+    pub tex: str
+    pub display: bool
+    /// How the page writes it, for code that only looks like a formula.
+    pub written: str
+}
+
+priv struct Writer {
+    priv doc: math.tex.MathDoc
+    priv out: str
+    /// Whether the current style is that of a formula on a line of its own.
+    priv display: bool
+    /// Whether a word such as `log` has a letter or number on its left or right, and so needs a space there.
+    priv left: bool
+    priv right: bool
+    /// The first thing that MathML can't show, or empty.
+    priv wrong: str
+}
+
+priv fn char_of(codepoint: u32) -> str {
+    let out = ""
+    match codepoint {
+        '&' => out.push("&amp;"),
+        '<' => out.push("&lt;"),
+        '>' => out.push("&gt;"),
+        '"' => out.push("&quot;"),
+        _ => if std.text.Char.check(codepoint) is .Some(c) { out.push_char(c) },
+    }
+    out
+}
+
+/// A length in `em` from the units of TeX, of which 18 are one `em`.
+priv fn em(mu: i32) -> str {
+    let n = if mu < 0 { (0 - mu).to_u64() } else { mu.to_u64() } * 1000 / 18
+    let rest = "${1000 + n % 1000}"
+    "${if mu < 0 { "-" } else { "" }}${n / 1000}.${rest[1..4]}em"
+}
+
+priv fn hex(b: u8) -> str {
+    let digits = "0123456789abcdef"
+    let (a, z) = ((b / 16).to_u64(), (b % 16).to_u64())
+    "${digits[a..a + 1]}${digits[z..z + 1]}"
+}
+
+priv fn color_of(c: math.tex.Color) -> str { "#${hex(c.r)}${hex(c.g)}${hex(c.b)}${if c.a == 255 { "" } else { hex(c.a) }}" }
+
+/// The plain letter of a slanted one such as `𝑥`, or 0. Browsers slant a single letter themselves, and have it in
+/// more fonts.
+priv fn plain_letter(c: u32) -> u32 {
+    if c == 0x210E { return 'h' }
+    if c >= 0x1D434 && c <= 0x1D44D { return c - 0x1D434 + 'A' }
+    if c >= 0x1D44E && c <= 0x1D467 { return c - 0x1D44E + 'a' }
+    0
+}
+
+priv fn is_digit(c: u32) -> bool { c >= '0' && c <= '9' }
+
+/// Whether an operator after something of this kind has something on its left, so that `-` in `= -1` is a sign.
+priv fn has_left(kind: Option<math.tex.AtomKind>) -> bool { kind is .Some(.Ord | .Close | .Inner) }
+
+/// One sign. `after` is what stands before it in its row.
+priv fn put_glyph(mut w: Writer, c: u32, kind: math.tex.AtomKind, big: bool, after: Option<math.tex.AtomKind>) {
+    let s = char_of(c)
+    match kind {
+        .Ord | .Inner => {
+            let letter = plain_letter(c)
+            if is_digit(c) { w.out.push("<mn>$s</mn>") }
+            else if letter > 0 { w.out.push("<mi>${char_of(letter)}</mi>") }
+            // Small Greek letters are slanted in TeX, and everything else is upright.
+            else if (c >= 0x3B1 && c <= 0x3C9) || c is 0x3D1 | 0x3D5 | 0x3D6 | 0x3F0 | 0x3F1 | 0x3F5 { w.out.push("<mi>$s</mi>") }
+            else { w.out.push("<mi mathvariant=\"normal\">$s</mi>") }
+        },
+        .Op => w.out.push(if big { "<mo>$s</mo>" } else { "<mi mathvariant=\"normal\">$s</mi>" }),
+        .Bin => w.out.push(if has_left(after) { "<mo form=\"infix\">$s</mo>" } else { "<mo form=\"prefix\" lspace=\"0\" rspace=\"0\">$s</mo>" }),
+        .Rel => w.out.push("<mo stretchy=\"false\" lspace=\"0.278em\" rspace=\"0.278em\">$s</mo>"),
+        .Open => w.out.push("<mo form=\"prefix\" stretchy=\"false\">$s</mo>"),
+        .Close => w.out.push("<mo form=\"postfix\" stretchy=\"false\">$s</mo>"),
+        .Punct => w.out.push("<mo lspace=\"0\" rspace=\"0.167em\">$s</mo>"),
+    }
+}
+
+/// The kind of a node for the spaces around it, or `None` for one that takes no part in them.
+priv fn kind_of(doc: math.tex.MathDoc, id: math.tex.NodeId) -> Option<math.tex.AtomKind> {
+    match doc.nodes[id.raw.to_u64()] {
+        .Glyph { kind, .. } | .Group { kind, .. } | .SizedDelimiter { kind, .. } => .Some(kind),
+        .Scripts { base, .. } => kind_of(doc, base),
+        .Stack { base, kind, .. } => if kind is .Some(k) { .Some(k) } else { kind_of(doc, base) },
+        .Negate { .. } | .ExtensibleArrow { .. } => .Some(.Rel),
+        .Middle { .. } => .Some(.Open),
+        .Space { .. } | .StyleSpace { .. } | .SetStyle { .. } | .SetColor { .. } => .None,
+        _ => .Some(.Ord),
+    }
+}
+
+/// Several nodes in a row, without an element around them.
+priv fn put_items(mut w: Writer, items: math.tex.NodeRange) {
+    let before: Option<math.tex.AtomKind> = .None
+    let (from, to) = (items.start.to_u64(), items.start.to_u64() + items.len.to_u64())
+    let outer = w.display
+    let ends = ""
+    // Where the last element starts, for a prime that belongs to it.
+    let last = w.out.len()
+    let i = from
+    while i < to {
+        let id = w.doc.children[i]
+        let node = w.doc.nodes[id.raw.to_u64()]
+        i += 1
+        match node {
+            // A number is one element, whatever its length.
+            .Glyph { codepoint, kind: .Ord, .. } if is_digit(codepoint) => {
+                last = w.out.len()
+                w.out.push("<mn>${char_of(codepoint)}")
+                while i < to {
+                    let next = w.doc.nodes[w.doc.children[i].raw.to_u64()]
+                    if next is .Glyph { codepoint: c, .. } && (is_digit(c) || (c == '.' && i + 1 < to && starts_digit(w.doc, w.doc.children[i + 1]))) { w.out.push(char_of(c)); i += 1 } else { break }
+                }
+                w.out.push("</mn>")
+            },
+            .Glyph { codepoint: 0x2032, .. } if before is .Some(_) => {
+                let primes = "′"
+                while i < to {
+                    if w.doc.nodes[w.doc.children[i].raw.to_u64()] is .Glyph { codepoint: 0x2032, .. } { primes.push("′"); i += 1 } else { break }
+                }
+                let base = w.out[last..w.out.len()].clone()
+                w.out = w.out[0..last].clone()
+                w.out.push("<msup>$base<mo lspace=\"0\" rspace=\"0\">$primes</mo></msup>")
+            },
+            // These hold for the rest of the row.
+            .SetStyle { style } => {
+                w.display = style is .Display
+                let level = match style { .Display | .Text => "0", .Script => "1", .ScriptScript => "2" }
+                w.out.push("<mstyle displaystyle=\"${w.display}\" scriptlevel=\"$level\">")
+                ends.push("</mstyle>")
+            },
+            .SetColor { color } => {
+                w.out.push("<mstyle mathcolor=\"${color_of(color)}\">")
+                ends.push("</mstyle>")
+            },
+            _ => {
+                last = w.out.len()
+                w.left = has_left(before)
+                let next: Option<math.tex.AtomKind> = if i < to { kind_of(w.doc, w.doc.children[i]) } else { .None }
+                w.right = next is .Some(.Ord | .Inner | .Op)
+                put(mut w, id, before)
+            },
+        }
+        if kind_of(w.doc, id) is .Some(k) { before = .Some(k) }
+    }
+    w.out.push(ends)
+    w.display = outer
+}
+
+priv fn starts_digit(doc: math.tex.MathDoc, id: math.tex.NodeId) -> bool {
+    match doc.nodes[id.raw.to_u64()] {
+        .Glyph { codepoint, .. } => is_digit(codepoint),
+        .Scripts { base, .. } => starts_digit(doc, base),
+        _ => false,
+    }
+}
+
+/// A node as exactly one element, which is what a fraction and the like need.
+priv fn put_one(mut w: Writer, id: math.tex.NodeId) {
+    w.left = false
+    w.right = false
+    put_base(mut w, id)
+}
+
+/// The same for what scripts belong to, which has the neighbours of the whole.
+priv fn put_base(mut w: Writer, id: math.tex.NodeId) {
+    w.out.push("<mrow>")
+    put(mut w, id, .None)
+    w.out.push("</mrow>")
+}
+
+/// A sign that is as high as what stands beside it. 0 is a side without one.
+priv fn fence(c: u32, form: str) -> str {
+    if c == 0 || c == '.' { "" } else { "<mo form=\"$form\" stretchy=\"true\" symmetric=\"true\">${char_of(c)}</mo>" }
+}
+
+/// Whether a small sign above or below `id` stands there and not beside it, as under the word `lim`.
+priv fn is_operator(doc: math.tex.MathDoc, id: math.tex.NodeId) -> bool {
+    match doc.nodes[id.raw.to_u64()] {
+        .Glyph { kind, .. } | .Group { kind, .. } => kind is .Op,
+        .Accent { kind, .. } => kind is .Overbrace | .Underbrace,
+        _ => false,
+    }
+}
+
+priv fn put_scripts(mut w: Writer, base: math.tex.NodeId, sub: Option<math.tex.NodeId>, sup: Option<math.tex.NodeId>, limits: math.tex.LimitMode) {
+    let apart = limits is .Limits || (limits is .Auto && w.display && is_operator(w.doc, base))
+    let tag = if sub is .Some(_) && sup is .Some(_) { if apart { "munderover" } else { "msubsup" } }
+        else if sub is .Some(_) { if apart { "munder" } else { "msub" } }
+        else if apart { "mover" } else { "msup" }
+    w.out.push("<$tag>")
+    // A sum in a line of text would move its limits to the side by itself.
+    if w.doc.nodes[base.raw.to_u64()] is .Glyph { codepoint, kind: .Op, is_big_op: true, .. } { w.out.push("<mo movablelimits=\"false\">${char_of(codepoint)}</mo>") }
+    else { put_base(mut w, base) }
+    let outer = w.display
+    w.display = false
+    if sub is .Some(s) { put_one(mut w, s) }
+    if sup is .Some(s) { put_one(mut w, s) }
+    w.display = outer
+    w.out.push("</$tag>")
+}
+
+priv fn put_accent(mut w: Writer, kind: math.tex.AccentKind, body: math.tex.NodeId) {
+    let below = kind is .Underline | .Underbrace
+    let (sign, wide) = match kind {
+        .Hat => ("^", false), .WideHat => ("^", true), .Bar => ("‾", true), .Vec => ("→", false), .Tilde => ("~", false)
+        .WideTilde => ("~", true), .Dot => ("˙", false), .Ddot => ("¨", false), .Acute => ("´", false), .Grave => ("`", false)
+        .Breve => ("˘", false), .Check => ("ˇ", false), .Ring => ("˚", false), .Underline => ("_", true)
+        .Overbrace => ("⏞", true), .Underbrace => ("⏟", true)
+    }
+    w.out.push(if below { "<munder accentunder=\"true\">" } else { "<mover accent=\"true\">" })
+    put_one(mut w, body)
+    w.out.push("<mo stretchy=\"$wide\"${if kind is .Vec { " mathsize=\"70%\"" } else { "" }}>$sign</mo>")
+    w.out.push(if below { "</munder>" } else { "</mover>" })
+}
+
+priv fn put_table(mut w: Writer, kind: math.tex.MatrixKind, rows: u64, cols: u64, cells: math.tex.NodeRange, table: Option<u32>) {
+    let (left, right): (u32, u32) = match kind {
+        .Paren => ('(', ')'), .Bracket => ('[', ']'), .Brace => ('{', '}'), .SingleBar => ('|', '|'), .DoubleBar => (0x2225, 0x2225)
+        .Cases => ('{', 0), .Plain | .Small | .Aligned | .Gathered | .Array | .Substack => (0, 0)
+    }
+    // The class of each column: how it is aligned, and whether a line stands before or after it.
+    let classes: Vec<str> = []
+    let usual = if table is .Some(t) { match w.doc.tables[t.to_u64()].align { .Left => "left", .Right => "right", .Center => "" } } else { "" }
+    for i in 0..cols { classes.push(match kind { .Cases => "left", .Aligned => if i % 2 == 0 { "right" } else { "left" }, _ => usual.clone() }) }
+    if table is .Some(t) {
+        let range = w.doc.tables[t.to_u64()].columns
+        let col: u64 = 0
+        for i in range.start.to_u64()..range.start.to_u64() + range.len.to_u64() {
+            match w.doc.columns[i] {
+                .Column { align } => { classes[col].push(match align { .Left => " left", .Right => " right", .Center => "" }); col += 1 },
+                .Rule => if col < cols { classes[col].push(" before") } else { classes[col - 1].push(" after") },
+            }
+        }
+    }
+    let outer = w.display
+    w.display = kind is .Aligned | .Gathered
+    let name = match kind { .Aligned => " class=\"eq\"", .Substack => " class=\"tight\"", .Small => " class=\"tight\"", _ => "" }
+    w.out.push("<mrow>${fence(left, "prefix")}${if kind is .Small { "<mstyle scriptlevel=\"1\">" } else { "" }}<mtable$name displaystyle=\"${w.display}\">")
+    for r in 0..rows {
+        let lines = ""
+        let gap = ""
+        if table is .Some(t) {
+            let rules = w.doc.tables[t.to_u64()].row_rules
+            if rules.len > 0 {
+                if w.doc.row_rules[rules.start.to_u64() + r] > 0 { lines.push(" above") }
+                if r + 1 == rows && w.doc.row_rules[rules.start.to_u64() + rows] > 0 { lines.push(" below") }
+            }
+            let gaps = w.doc.tables[t.to_u64()].row_gaps
+            if gaps.len > 0 && r + 1 < rows { gap = gap_of(w.doc.row_gaps[gaps.start.to_u64() + r]) }
+        }
+        w.out.push("<mtr>")
+        for c in 0..cols {
+            let class = "${classes[c]}$lines".trim().clone()
+            w.out.push("<mtd${if class.is_empty() { "" } else { " class=\"$class\"" }}$gap>")
+            put_one(mut w, w.doc.children[cells.start.to_u64() + r * cols + c])
+            w.out.push("</mtd>")
+        }
+        w.out.push("</mtr>")
+    }
+    w.out.push("</mtable>${if kind is .Small { "</mstyle>" } else { "" }}${fence(right, "postfix")}</mrow>")
+    w.display = outer
+}
+
+/// The space below a row that `\\[1ex]` asks for. It can't be less than the usual one.
+priv fn gap_of(d: math.tex.Node.Dimension) -> str {
+    if d.value <= 0.0 { return "" }
+    let unit = match d.unit {
+        .Point | .BigPoint => "pt", .Pica => "pc", .Inch => "in", .Centimeter => "cm", .Millimeter => "mm"
+        .Pixel => "px", .Em => "em", .Ex => "ex", .MathUnit => "em/18"
+    }
+    let (size, by) = if d.unit is .MathUnit { ("1em", " / 18") } else { ("1$unit", "") }
+    " style=\"padding-bottom:calc(.5ex + ${d.value} * $size$by)\""
+}
+
+priv fn put(mut w: Writer, id: math.tex.NodeId, before: Option<math.tex.AtomKind>) {
+    match w.doc.nodes[id.raw.to_u64()] {
+        .Empty => (),
+        .Glyph { codepoint, kind, is_big_op, .. } => put_glyph(mut w, codepoint, kind, is_big_op, before),
+        .Space { mu } => w.out.push("<mspace width=\"${em(mu)}\"></mspace>"),
+        .StyleSpace { display_mu, other_mu } => w.out.push("<mspace width=\"${em(if w.display { display_mu } else { other_mu })}\"></mspace>"),
+        .Row { items } => put_items(mut w, items),
+        .Group { items, kind } => {
+            // The name of a function is one word. A sign in braces is spaced like a letter, as in `3{,}14`.
+            let word = ""
+            let sign = ""
+            for i in items.start.to_u64()..items.start.to_u64() + items.len.to_u64() {
+                if w.doc.nodes[w.doc.children[i].raw.to_u64()] is .Glyph { codepoint, kind: k, .. } {
+                    word.push(char_of(codepoint))
+                    if k is .Bin | .Rel | .Punct { sign = char_of(codepoint) }
+                } else if w.doc.nodes[w.doc.children[i].raw.to_u64()] is .TextRun { span } { word.push(kozuki.text.escape(text_at(w.doc, span))) }
+                else if w.doc.nodes[w.doc.children[i].raw.to_u64()] is .Space { .. } { word.push(" ") }
+                else { word = ""; break }
+            }
+            if kind is .Op | .Bin && !word.is_empty() {
+                let (left, right) = if kind is .Bin { ("0.222em", "0.222em") } else { (if w.left { "0.167em" } else { "0" }, if w.right { "0.167em" } else { "0" }) }
+                w.out.push("<mo movablelimits=\"false\" lspace=\"$left\" rspace=\"$right\">$word</mo>")
+            } else if items.len == 1 && !sign.is_empty() && kind is .Ord { w.out.push("<mo stretchy=\"false\" lspace=\"0\" rspace=\"0\">$sign</mo>") }
+            else { w.out.push("<mrow>"); put_items(mut w, items); w.out.push("</mrow>") }
+        },
+        // Spaces at the ends of an element would be lost.
+        .TextRun { span } => w.out.push("<mtext>${kozuki.text.escape(text_at(w.doc, span)).replace(" ", "\u{a0}")}</mtext>"),
+        .SetStyle { .. } | .SetColor { .. } => (),
+        .Scripts { base, sub, sup, limits } => put_scripts(mut w, base, sub, sup, limits),
+        .Frac { num, den } | .ContinuedFrac { num, den, .. } => {
+            let outer = w.display
+            w.display = false
+            let whole = w.doc.nodes[id.raw.to_u64()] is .ContinuedFrac { .. }
+            w.out.push(if whole { "<mstyle displaystyle=\"true\" scriptlevel=\"0\"><mfrac>" } else { "<mfrac>" })
+            put_one(mut w, num)
+            put_one(mut w, den)
+            w.out.push(if whole { "</mfrac></mstyle>" } else { "</mfrac>" })
+            w.display = outer
+        },
+        .Binom { num, den } => {
+            let outer = w.display
+            w.display = false
+            w.out.push("<mrow>${fence('(', "prefix")}<mfrac linethickness=\"0\">")
+            put_one(mut w, num)
+            put_one(mut w, den)
+            w.out.push("</mfrac>${fence(')', "postfix")}</mrow>")
+            w.display = outer
+        },
+        .Stack { base, annotation, position, .. } => {
+            let tag = if position is .Over { "mover" } else { "munder" }
+            w.out.push("<$tag>")
+            put_one(mut w, base)
+            put_one(mut w, annotation)
+            w.out.push("</$tag>")
+        },
+        .Negate { body } => {
+            if w.doc.nodes[body.raw.to_u64()] is .Glyph { codepoint, .. } { w.out.push("<mo stretchy=\"false\" lspace=\"0.278em\" rspace=\"0.278em\">${char_of(codepoint)}\u{338}</mo>") }
+            else { w.wrong = "\\not needs a single sign" }
+        },
+        .Sqrt { degree, body } => {
+            w.out.push(if degree is .Some(_) { "<mroot>" } else { "<msqrt>" })
+            put_one(mut w, body)
+            if degree is .Some(d) { put_one(mut w, d) }
+            w.out.push(if degree is .Some(_) { "</mroot>" } else { "</msqrt>" })
+        },
+        .Delimited { left, right, body } => {
+            w.out.push("<mrow>${fence(left, "prefix")}")
+            put(mut w, body, .Some(.Open))
+            w.out.push("${fence(right, "postfix")}</mrow>")
+        },
+        .Middle { codepoint } => w.out.push("<mo stretchy=\"true\" symmetric=\"true\" lspace=\"0\" rspace=\"0\">${char_of(codepoint)}</mo>"),
+        .SizedDelimiter { codepoint, size, kind } => {
+            let high = match size { .Big => "1.2em", .Large => "1.8em", .Larger => "2.4em", .Largest => "3em" }
+            let form = match kind { .Open => "prefix", .Close => "postfix", _ => "infix" }
+            let space = if kind is .Rel { "0.278em" } else { "0" }
+            w.out.push("<mo form=\"$form\" stretchy=\"true\" symmetric=\"true\" minsize=\"$high\" maxsize=\"$high\" lspace=\"$space\" rspace=\"$space\">${char_of(codepoint)}</mo>")
+        },
+        .Accent { kind, body } => put_accent(mut w, kind, body),
+        .ExtensibleArrow { direction, above, below } => {
+            let tag = if below is .Some(_) { "munderover" } else { "mover" }
+            w.out.push("<$tag><mo stretchy=\"true\" lspace=\"0.278em\" rspace=\"0.278em\">${if direction is .Left { "←" } else { "→" }}</mo>")
+            for n in [below, .Some(above)] {
+                if n is .Some(label) { w.out.push("<mpadded lspace=\"0.4em\" width=\"0.8em\"><mrow class=\"label\">"); put(mut w, label, .None); w.out.push("</mrow></mpadded>") }
+            }
+            w.out.push("</$tag>")
+        },
+        .Phantom { kind, body } => {
+            let size = match kind { .Full => "", .Horizontal => " height=\"0\" depth=\"0\"", .Vertical => " width=\"0\"" }
+            w.out.push("<mpadded$size><mphantom>")
+            put_one(mut w, body)
+            w.out.push("</mphantom></mpadded>")
+        },
+        .Boxed { body } => { w.out.push("<mrow class=\"boxed\">"); put(mut w, body, .None); w.out.push("</mrow>") },
+        .Cancel { kind, body } => {
+            w.out.push("<mrow class=\"${match kind { .Up => "up", .Down => "down", .Cross => "up down" }}\">")
+            put(mut w, body, .None)
+            w.out.push("</mrow>")
+        },
+        .Color { color, body } => {
+            w.out.push("<mstyle mathcolor=\"${color_of(color)}\">")
+            put(mut w, body, .None)
+            w.out.push("</mstyle>")
+        },
+        .Matrix { kind, rows, cols, cells, table } => put_table(mut w, kind, rows.to_u64(), cols.to_u64(), cells, table),
+    }
+}
+
+priv fn text_at(doc: math.tex.MathDoc, span: math.tex.TextSpan) -> str {
+    let from = span.start.to_u64()
+    doc.text[from..from + span.len.to_u64()].clone()
+}
+
+/// What a person can do about a formula that can't be read.
+priv fn reason(e: math.tex.ParseError, tex: str) -> str {
+    let from = std.text.floor_char_boundary(tex, std.num.min(e.offset, tex.len()))
+    let to = std.text.floor_char_boundary(tex, std.num.min(from + 24, tex.len()))
+    let part = tex[from..to].clone()
+    let near = if from == to { "at its end" } else { "at \"${part.replace("\n", " ")}\"" }
+    let what = match e.kind {
+        .UnknownCommand => "there is no such command"
+        .UnknownEnvironment => "there is no such environment"
+        .UnclosedGroup | .UnexpectedEof => "a brace is missing"
+        .UnclosedLeft | .UnmatchedRight => "\\left and \\right have to come in pairs"
+        .MissingArgument => "something has to follow"
+        .DoubleScript => "two of ^ or _ follow each other"
+        .MismatchedEnvironment | .UnclosedEnvironment => "\\begin and \\end have to match"
+        .InputTooLarge | .TooManyTokens | .TooManyNodes | .DepthExceeded | .TooManyMatrixCells => "it is too large"
+        _ => "this can't stand here"
+    }
+    "$what, $near"
+}
+
+/// `f` as HTML, or what is wrong with it.
+pub fn html(f: Formula) -> Result<str, str> {
+    let doc = try { math.tex.parse(f.tex)? } catch { math.tex.ParseError { kind, offset } => return .Err(reason(math.tex.ParseError { kind, offset }, f.tex)) }
+    let root = doc.root
+    let tag = doc.tag
+    let w = Writer { doc, out: "", display: f.display, left: false, right: false, wrong: "" }
+    put(mut w, root, .None)
+    if !w.wrong.is_empty() { return .Err(w.wrong.clone()) }
+    if !f.display { return .Ok("<math>${w.out}</math>") }
+    let name = match tag {
+        .Some(t) => if t.style is .Parenthesized { "<span>(${kozuki.text.escape(text_at(w.doc, t.span))})</span>" } else { "<span>${kozuki.text.escape(text_at(w.doc, t.span))}</span>" },
+        .None => "",
+    }
+    // A paragraph can't hold a div.
+    let (outer, end) = if f.written.is_empty() { ("div", "\n") } else { ("span", "") }
+    .Ok("<$outer class=\"formula\" tabindex=\"0\"><math display=\"block\">${w.out}</math>$name</$outer>$end")
+}
+
+/// The MathML of a formula in a line, without the outer element.
+priv fn inner(tex: str) -> str {
+    match html(Formula { tex: tex.clone(), display: false, written: "" }) {
+        .Ok(h) => h.replace("<math>", "").replace("</math>", ""),
+        .Err(why) => why,
+    }
+}
+
+test "letters, numbers and signs" {
+    assert inner("x") == "<mi>x</mi>"
+    assert inner("h") == "<mi>h</mi>"
+    assert inner("12.5") == "<mn>12.5</mn>"
+    assert inner("\\Gamma") == "<mi mathvariant=\"normal\">Γ</mi>"
+    assert inner("\\alpha") == "<mi>α</mi>"
+    assert inner("a<b").contains("&lt;")
+    assert inner("a-b").contains("<mo form=\"infix\">−</mo>")
+    assert inner("-b").contains("<mo form=\"prefix\" lspace=\"0\" rspace=\"0\">−</mo>")
+    assert inner("a=-b").contains("<mo form=\"prefix\" lspace=\"0\" rspace=\"0\">−</mo>")
+}
+
+test "scripts, fractions and roots" {
+    assert inner("x^2") == "<msup><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msup>"
+    assert inner("f''").contains("<msup><mi>f</mi><mo lspace=\"0\" rspace=\"0\">′′</mo></msup>")
+    assert inner("\\frac{1}{2}").contains("<mfrac><mrow><mn>1</mn>")
+    assert inner("\\sqrt[3]{x}").starts_with("<mroot>")
+    assert inner("\\sin x").contains("rspace=\"0.167em\">sin</mo>")
+    assert inner("(\\log_2(x)").contains("lspace=\"0\" rspace=\"0\">log</mo>")
+    assert inner("a\\text{ b}").contains("\u{a0}b")
+    assert inner("\\sum_i x").starts_with("<msub>")
+    assert html(Formula { tex: "\\sum_i^n x", display: true, written: "" }) is .Ok(h) && h.contains("<munderover><mo movablelimits=\"false\">∑</mo>")
+}
+
+test "tables" {
+    let h = inner("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}")
+    assert h.split("<mtr>").len() == 3 && h.split("<mtd>").len() == 5 && h.contains(">(</mo>")
+    assert inner("\\begin{array}{l|r} a & b \\\\ \\hline c & d \\end{array}").contains("<mtd class=\"before right above\">")
+    assert inner("\\begin{cases} a & b \\\\[1em] c \\end{cases}").contains("padding-bottom")
+}
+
+test "a formula that can't be read says why" {
+    assert inner("\\foo x") == "there is no such command, at \"\\foo x\""
+    assert inner("{x").contains("brace")
+}
+
+test "text of a formula can't be HTML" {
+    assert !inner("\\text{<b>} \\operatorname{<i>}").contains("<b>")
+    assert !inner("\\operatorname{<i>}").contains("<i>")
+}

@@ -47,6 +47,9 @@ pub struct File {
     pub text: str
 }
 
+/// The font of formulas, for pages that have any. It knows how high brackets and roots can grow, which most fonts don't.
+priv const MATH_FONT: str = "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=STIX+Two+Math&display=swap\">\n"
+
 /// The name that decides the sign of a page. When the sign it gives is in `taken`, another one is drawn. After 100
 /// draws, pages share one.
 priv fn sign_name(symbol: look.Symbol, file: str, mut taken: Set<str>) -> str {
@@ -207,6 +210,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
         ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),
         ("LOGO", logo.clone()),
+        ("MATH", if p.html.contains("<math") || p.intro.contains("<math") || p.lead.contains("<math") { MATH_FONT } else { "" }),
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
         ("MAIN", main.clone()),

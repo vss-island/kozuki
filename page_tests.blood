@@ -221,3 +221,13 @@ test "steps, and headings of two levels" {
     assert p.html.contains("<div class=\"steps\">\n") && p.html.contains("<ol>")
     assert p.headings.len() == 2 && p.headings[1].level == 3 && p.headings[1].text == "In"
 }
+
+test "formulas in text, tables, headings and blocks" {
+    let p = page_of("start/a.md", "# A\n\n## The $$x^2$$ rule\n\nIf $$a<b$$, `$$c$$`.\n\n| $$\\|x\\|$$ |\n| --- |\n| y |\n\n```math\nz\n```\n\n$$$$\nw \\tag{1}\n$$$$\n", false)
+    assert p.broken.is_empty()
+    assert p.headings[0].id == "the-x2-rule" && p.html.contains("<h2 id=\"the-x2-rule\"><a href=\"#the-x2-rule\">The <math>")
+    assert p.html.contains("<code>$$c$$</code>") && p.html.contains("<th><math>")
+    assert p.html.split("<div class=\"formula\"").len() == 3 && p.html.contains("<span>(1)</span>")
+    assert page_of("start/a.md", "a $$$$x$$$$ b\n", false).html.contains("<p>a <span class=\"formula\"")
+    assert page_of("start/a.md", "Bad $$\\foo$$.\n", false).broken[0].contains("no such command")
+}

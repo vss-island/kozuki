@@ -185,6 +185,33 @@ flowchart LR
     B --> C[Website]
 ```
 
+## Formulas
+
+Formulas in the language of TeX stand between dollar signs, `$` in a line and `$$` for one on lines of its own:
+
+```md
+A page of $n$ words takes $\frac{n}{200}$ minutes.
+
+$$
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2} \tag{1}
+$$
+```
+
+A page of $n$ words takes $\frac{n}{200}$ minutes.
+
+$$
+\sum_{i=1}^{n} i = \frac{n(n+1)}{2} \tag{1}
+$$
+
+- A block of code with the language `math` works too, as on GitHub.
+- Readers need no JavaScript for it: a formula becomes MathML, which browsers draw themselves.
+- Prices and names such as $5 or $HOME stay text, because a formula has no space inside its signs and no letter or digit
+  right after them. If two dollar signs in a line are taken for a formula by mistake, write `\$`.
+- In a table, write `\|` for a line in a formula, because `|` ends the cell.
+- The names of pages in `SUMMARY.md` are plain text, so a formula there stays as you wrote it.
+- A command that Kozuki doesn't know stops the build. It knows those for Greek letters, signs, fractions, roots, sums,
+  brackets, accents, matrices, `cases`, `aligned`, `\text`, `\color` and more, but not `\label` and `\ref`.
+
 ## A statement and its result
 
 A `sql` block and the `text` block right after it are shown as one:
