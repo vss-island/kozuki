@@ -60,8 +60,8 @@ float w=T*1.6;s=min(s,cap(p,vec3(1.35,-.1,0),vec3(1.85,.24+sin(T*.8)*.04,0),.17)
 if(p.y>.35)return s;vec3 q=p;q.z=abs(q.z);float f=p.z>0.?0.:3.14159;for(int i=0;i<2;i++){float x=i==0?.88:-.88,h=w+f+(i==0?0.:3.14159);s=min(s,cap(q,vec3(x,-.15,.72),vec3(x+sin(h)*.16,-.78+max(cos(h),0.)*.14,.76),.24));}return s;}
 float map(vec3 p){p=turn(p);vec2 c;float e,u,s=body(p)*.85;float b=plate(p,c,e);s=min(s,b);if(abs(p.y-.5)<1.4)s=min(s,max(e,0.)+.02+(O>.01?O*.05:0.));return min(s,twig(p,u)*.9);}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p);vec2 c;float e,u,b=plate(q,c,e),w=twig(q,u)*.9,s=body(q)*.85;float g=9.,gl=.7;vec3 k=rock(p,d,n,h1(floor(q*60.)));
-if(w<b&&w<s){if(u>9.)return etch(k,-1.,t,1.1+.5*sin(T*3.-u*9.));float f=fract(T*.45);float o=exp(-pow((u*1.2-f*1.5)*5.,2.));return mix(k,vec3(.55,.93,1.)*(.8+1.3*o),clamp(o+(1.-smoothstep(0.,.5,O))*.6+.12,0.,1.));}
-if(b<s){if(O>.02&&max(ell(q-vec3(c.x*(wide()-1.),O*(.35+.5*h1(vec3(c*9.,2.))),c.y*(wide()-1.)),E),-9.)<-.012)return k+vec3(.16,.42,.5)*(.35+.65*O);float m=wide();vec2 v=(q.xz-c*m)/.56;v*=1.+.35*length(c);vec2 y=v*2.6;g=min(one(y,vec3(c*5.,1.),vec3(c*3.,4.)),abs(e/m-.055)*1.-.006);gl=.75+1.6*sweep(p.y)+.8*O*h1(vec3(c*7.,1.));return etch(k,g,t,gl);}
+if(w<b&&w<s){if(u>9.)return etch(k,-1.,t,1.1+.5*sin(T*3.-u*9.));float f=fract(T*.45);float o=exp(-pow((u*1.2-f*1.5)*5.,2.));return mix(k,G*(.8+1.3*o),clamp(o+(1.-smoothstep(0.,.5,O))*.6+.12,0.,1.));}
+if(b<s){if(O>.02&&max(ell(q-vec3(c.x*(wide()-1.),O*(.35+.5*h1(vec3(c*9.,2.))),c.y*(wide()-1.)),E),-9.)<-.012)return k+HALO*.67*(.35+.65*O);float m=wide();vec2 v=(q.xz-c*m)/.56;v*=1.+.35*length(c);vec2 y=v*2.6;g=min(one(y,vec3(c*5.,1.),vec3(c*3.,4.)),abs(e/m-.055)*1.-.006);gl=.75+1.6*sweep(p.y)+.8*O*h1(vec3(c*7.,1.));return etch(k,g,t,gl);}
 vec3 h=q-vec3(2.02,.36+sin(T*.8)*.05,0);if(q.x>1.9){float bl=step(.04,fract(T*.23));g=length(vec2(h.x-.13,h.y-.07))-.045*bl-.005;gl=1.5;}
 else if(q.y>.02){g=abs(fract(length(q.xz)*4.-T*.6)-.5)*.2-.01;gl=1.;}
 else if(q.y>-.2&&abs(q.y+.05)<.17){float a=atan(q.z,q.x)*14./3.14159;float z=floor(a+.5);g=one(vec2((a-z)*1.3,(q.y+.05)*8.5),vec3(z,2.,1.),vec3(1.))*.7+.004;gl=.6;}
@@ -84,9 +84,9 @@ float stem(vec3 p){p.y-=O*.5;vec3 a=p-vec3(0,.5,0);float y=clamp(a.y,0.,.85);flo
 float core(vec3 p){return length(p)-.5-.02*sin(T*2.);}
 float map(vec3 p){p=turn(p);float id;vec3 q=slice(p,id),v=q;v.x-=O*.75;float s=shell(v)*.9;for(int i=0;i<2;i++){vec3 f=fact(q,id,float(i));f.xz*=rot(T*.7+id);f.xy*=rot(T*.5);s=min(s,box(f,.105));}s=min(s,max(edge(q),0.)+.03);return 1.2*min(s,min(stem(p),core(p)));}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),P=turn(p);float id;vec3 q=slice(P,id),v=q;v.x-=O*.75;float g=9.,gl=.8,a=shell(v)*.9,b=core(P),c=stem(P);vec3 k=rock(p,d,n,h1(floor(P*60.)));
-if(b<min(a,c)&&b<.02){vec3 e=P;e.xz*=rot(-T*.35);g=facet(e,2.2,vec3(5.));gl=1.+.6*sin(T*2.)+.6*(1.-O);k+=vec3(.12,.3,.36);return etch(k,g,t,gl);}
+if(b<min(a,c)&&b<.02){vec3 e=P;e.xz*=rot(-T*.35);g=facet(e,2.2,vec3(5.));gl=1.+.6*sin(T*2.)+.6*(1.-O);k+=HALO*.48;return etch(k,g,t,gl);}
 if(c<a&&c<.02){vec3 l=P-vec3(.52,1.28+O*.5,0);l.xy*=rot(.45);g=P.x>.28?min(abs(l.z)-.008,abs(fract((l.x-abs(l.z)*.8)*6.)-.5)*.16-.008):9.;return etch(k,g,t,.9);}
-if(a<.02){float e=edge(v),y=v.y+.08;k+=vec3(.10,.05,.06);if(abs(y)<.1){float z=v.z*5.5,m=floor(z+.5);g=one(vec2((z-m)*1.3,y*7.5),vec3(m,id,1.),vec3(3.))*.7;}else g=abs(e-.055)-.012;gl=.7+1.8*sweep(p.y);return etch(k,g,t,gl);}
+if(a<.02){float e=edge(v),y=v.y+.08;k+=tint(vec3(.10,.05,.06));if(abs(y)<.1){float z=v.z*5.5,m=floor(z+.5);g=one(vec2((z-m)*1.3,y*7.5),vec3(m,id,1.),vec3(3.))*.7;}else g=abs(e-.055)-.012;gl=.7+1.8*sweep(p.y);return etch(k,g,t,gl);}
 float i=q.y>0.?0.:1.;vec3 f=fact(q,id,i);f.xz*=rot(T*.7+id);f.xy*=rot(T*.5);return etch(k,facet(f,1.,vec3(id,i,2.)),t,1.5);}`,
 
 /* Synapse: a neuron. Signals run from its body to every node, and all of them fire when it snaps back. */
@@ -105,10 +105,10 @@ s=min(s*.85,n);vec3 a=B[0],b=B[1],c=B[2],e=B[3];s=min(s,.85*link(p-a,b-a,.018,u)
 float fire(float u,float k){float a=fract(T*.42+k*.37);return exp(-pow((u-a*1.25)*7.,2.));}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p);vec3 k=rock(p,d,n,h1(floor(q*60.)));float snap=smoothstep(.12,0.,O)*(.5+.5*sin(T*5.));
 if(length(q)<.62){float g=facet(q,2.1,vec3(1.));return etch(k,g,t,1.+1.6*snap+.5*sin(T*2.6));}
-float best=9.,bu=0.,bk=0.,u;for(int i=0;i<6;i++){vec3 b=B[i];float r=length(q-b);if(r<size(i)+.012){float hit=fire(1.,float(i));return etch(k+hit*vec3(.1,.3,.35),facet(q-b,1.,vec3(float(i),2.,1.)),t,.7+2.*hit+1.5*snap);}
+float best=9.,bu=0.,bk=0.,u;for(int i=0;i<6;i++){vec3 b=B[i];float r=length(q-b);if(r<size(i)+.012){float hit=fire(1.,float(i));return etch(k+hit*HALO*.48,facet(q-b,1.,vec3(float(i),2.,1.)),t,.7+2.*hit+1.5*snap);}
 float l=link(q,b,.035,u);if(l<best){best=l;bu=u;bk=float(i);}}
-if(best>.12){return vec3(.42,.72,.8)*(.6+.8*snap);}
-float f=fire(bu,bk);return mix(k,vec3(.55,.93,1.)*(.8+1.6*f),clamp(.18+bu*.3+f+snap*.6,0.,1.));}`,
+if(best>.12){return G*.77*(.6+.8*snap);}
+float f=fire(bu,bk);return mix(k,G*(.8+1.6*f),clamp(.18+bu*.3+f+snap*.6,0.,1.));}`,
 
 /* Herald: the owl that keeps watch. It spreads its wings, and the light runs out along the feathers. */
 owl:`
@@ -141,11 +141,25 @@ apple:'A carved apple floats over a red sea around a glowing core. It opens, sen
 neuron:'A neuron floats over a red sea. Signals run from its body to the nodes around it.',
 owl:'A carved owl hovers over a red sea. It spreads its wings, then folds them again.'};
 
+/* The colours of the scene in every theme: what the red turns into, and the light of the carved signs with its halo. White stays white. */
+const colors={
+blood:[[1,0,0],[.55,.93,1],[.2,.62,.75]],
+forest:[[.05,.62,.27],[1,.88,.5],[.7,.55,.2]],
+ember:[[.93,.36,.03],[.55,.93,1],[.2,.62,.75]],
+lagoon:[[.02,.52,.66],[1,.88,.5],[.7,.55,.2]],
+cobalt:[[.13,.3,1],[.55,.93,1],[.2,.62,.75]],
+orchid:[[.6,.16,.95],[.55,.93,1],[.2,.62,.75]]};
+
 const scene=()=>{
   const cv=document.getElementById('k-stone'),name=symbols[cv.dataset.symbol]?cv.dataset.symbol:'stone';
   cv.setAttribute('aria-label',says[name]);
   const gl=cv.getContext('webgl',{antialias:false,powerPreference:'high-performance'});if(!gl)return;
+  const [tone,glow,halo]=colors[document.documentElement.dataset.palette]||colors.blood,vec=a=>`vec3(${a.map(x=>x.toFixed(3))})`,rest=tone.map(x=>(1-x)/2);
+  /* What red, green and blue turn into. */
+  const turn=tone===colors.blood[0]?'c':`c.r*${vec(tone)}+(c.g+c.b)*${vec(rest)}`;
   const fs=`precision highp float;uniform vec2 R,C,M;uniform float T,O,Z,N;
+const vec3 G=${vec(glow)},HALO=${vec(halo)};
+vec3 tint(vec3 c){return ${turn};}
 float h1(vec3 p){p=fract(p*vec3(.1031,.1130,.1370)+.071);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 float map(vec3 p);
@@ -161,12 +175,12 @@ vec3 sky(vec3 d){vec3 s=normalize(vec3(.12,.17,1.));float k=dot(d,s),r=acos(clam
 vec3 c=mix(vec3(.93,.10,.10),vec3(.20,.008,.04),smoothstep(-.02,.62,d.y));c=mix(c,vec3(1.,.33,.22),exp(-r*3.6)*.9);
 c=mix(c,vec3(1.,.80,.70),smoothstep(.335,.330,r)*(.72+.28*smoothstep(-.1,.45,d.y)));
 float x=d.x/d.z;float m=.035+.055*sin(x*3.1+1.)+.03*sin(x*7.3)+.012*sin(x*19.);c=mix(c,vec3(.62,.03,.075),smoothstep(.003,-.003,d.y-m*.8));
-float m2=.012+.05*sin(x*2.3+4.)+.018*sin(x*11.);return mix(c,vec3(.36,.012,.045),smoothstep(.003,-.003,d.y-m2*.8));}
+float m2=.012+.05*sin(x*2.3+4.)+.018*sin(x*11.);return tint(mix(c,vec3(.36,.012,.045),smoothstep(.003,-.003,d.y-m2*.8)));}
 float sweep(float y){return exp(-pow((y-mod(T*.55,6.)+2.4)*3.2,2.));}
 vec3 rock(vec3 p,vec3 d,vec3 n,float gr){float fr=pow(1.-max(dot(n,-d),0.),3.);
 vec3 c=vec3(.085,.012,.022)*(.75+.35*gr);c+=vec3(.42,.035,.05)*max(dot(n,normalize(vec3(-.55,.55,-.6))),0.);c+=vec3(.9,.16,.12)*max(dot(n,normalize(vec3(.3,.25,1.))),0.)*.7;
-c+=sky(reflect(d,n))*fr*.65;return c*(.7+.3*smoothstep(-1.6,1.4,p.y));}
-vec3 etch(vec3 c,float g,float t,float glow){float w=.0016*t+.002,on=smoothstep(w,-w,g);c=mix(c,vec3(.55,.93,1.)*glow,on);return c+vec3(.2,.62,.75)*exp(-max(g,0.)*24.)*.22*glow*(1.-on);}
+c=tint(c);c+=sky(reflect(d,n))*fr*.65;return c*(.7+.3*smoothstep(-1.6,1.4,p.y));}
+vec3 etch(vec3 c,float g,float t,float glow){float w=.0016*t+.002,on=smoothstep(w,-w,g);c=mix(c,G*glow,on);return c+HALO*exp(-max(g,0.)*24.)*.22*glow*(1.-on);}
 ${symbols[name]}${symbols[name].includes('void pre()')?'':' void pre(){}'}
 float hit(vec3 o,vec3 d,int n){float b=dot(o,d),c=dot(o,o)-reach(),q=b*b-c;if(q<0.)return -1.;q=sqrt(q);float t=max(-b-q,0.),e=-b+q;if(e<0.)return -1.;
 for(int i=0;i<96;i++){if(i>=n)break;float s=map(o+d*t);if(s<.0015*t+.0005)return t;t+=s*.85;if(t>e)break;}return -1.;}
@@ -178,9 +192,9 @@ else if(d.y<-.0005){float k=(o.y+1.95)/-d.y;vec3 p=o+d*k;float fa=exp(-k*.045);
 vec2 w=vec2(sin(p.x*1.7+T*.7+sin(p.z*.9))+.6*sin(p.x*3.9-T*.9+p.z*2.3),sin(p.z*3.1+T*.9+sin(p.x*1.3)*1.4)+.6*sin(p.z*7.3-T*1.3+p.x));
 vec3 n=normalize(vec3(w.x*.012,1.,w.y*.035*fa+.0)),r=reflect(d,n);r.y=abs(r.y);
 float t2=hit(p-of,r,40);col=t2>0.?skin(p-of+r*t2,r,t2+k)*.8:sky(r);
-float f=.45+.55*pow(1.-max(-d.y,0.),4.);col=mix(vec3(.20,.008,.03),col,f);col=mix(vec3(.55,.03,.06),col,.35+.65*fa);}
+float f=.45+.55*pow(1.-max(-d.y,0.),4.);col=mix(tint(vec3(.20,.008,.03)),col,f);col=mix(tint(vec3(.55,.03,.06)),col,.35+.65*fa);}
 else col=sky(d);
-vec2 z=gl_FragCoord.xy/R;if(Z>.9)col=mix(col,vec3(.17,.008,.035),smoothstep(.62,0.,z.x)*.55);else col=mix(col,vec3(.17,.008,.035),smoothstep(.58,.2,z.y)*.88);
+vec2 z=gl_FragCoord.xy/R;if(Z>.9)col=mix(col,tint(vec3(.17,.008,.035)),smoothstep(.62,0.,z.x)*.55);else col=mix(col,tint(vec3(.17,.008,.035)),smoothstep(.58,.2,z.y)*.88);
 col=pow(col,vec3(.9));col+=(h1(vec3(gl_FragCoord.xy,1.))-.5)*.012;gl_FragColor=vec4(col,1.);}`;
   const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(pr,o)};
   const pr=gl.createProgram();sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}');sh(gl.FRAGMENT_SHADER,fs);gl.linkProgram(pr);

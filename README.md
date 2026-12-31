@@ -32,6 +32,7 @@ source = "docs"                                          # the folder with SUMMA
 out = "site"                                             # this is the default
 logo = "images/symbol.svg"                               # an SVG inside the source folder
 symbol = "stone"                                         # what floats over the sea of the home page; this is the default
+theme = "blood"                                          # the colours; this is the default
 base = "/poneglyph/"                                     # where the site is on its server, for a 404 page
 anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
@@ -70,6 +71,17 @@ The picture is an animation of one of these symbols. Each comes apart and closes
 | `apple` | An apple of metal ribs around a glowing core |
 | `neuron` | A neuron that sends signals to the nodes around it |
 | `owl` | An owl that spreads its wings |
+
+The colours of the whole site come from a `theme`. Every theme has a light and a dark side, and goes with every symbol:
+
+| `theme` | Colours |
+| --- | --- |
+| `blood` | Red, with signs of ice |
+| `forest` | Green, with signs of pale gold |
+| `ember` | Burnt orange, with signs of ice |
+| `lagoon` | Teal, with signs of pale gold |
+| `cobalt` | Blue, with signs of ice |
+| `orchid` | Violet, with signs of ice |
 
 Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 
@@ -114,5 +126,5 @@ blood test
 ## Not here yet
 
 - A server that shows changes while you write
-- Colours that a project chooses itself
+- Colours of your own, beyond the themes
 - Fonts that are part of the site: they come from Google Fonts

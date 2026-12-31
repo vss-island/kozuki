@@ -175,6 +175,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     fill(kozuki.theme.SHELL, [
         ("BASE", if p.url == "404.html" { "<base href=\"${kozuki.text.escape(c.base)}\">\n" } else { "" }),
         ("ROOT", root.clone()),
+        ("PALETTE", c.theme.clone()),
         ("TITLE", title),
         ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
         ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),
