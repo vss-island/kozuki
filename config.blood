@@ -19,6 +19,9 @@ pub struct Redirect {
     pub page: str
 }
 
+/// The symbols that the picture of the home page can show. The first one is the default.
+pub const SYMBOLS: [str; 6] = ["stone", "tree", "tortoise", "apple", "neuron", "owl"]
+
 pub struct Config {
     pub title: str
     pub tagline: str
@@ -29,6 +32,8 @@ pub struct Config {
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
+    /// Which of `SYMBOLS` floats over the sea of the home page.
+    pub symbol: str
     pub actions: Vec<Action>
     /// The folder of the site on its server, such as `/poneglyph/`, or empty. Only the page for missing addresses needs it.
     pub base: str
@@ -43,7 +48,7 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     }
     if doc is .Table(entries) {
         for e in entries {
-            let known = ["title", "tagline", "repo", "source", "out", "logo", "base", "anchors", "action", "redirect"]
+            let known = ["title", "tagline", "repo", "source", "out", "logo", "symbol", "base", "anchors", "action", "redirect"]
             let ok = false
             for k in known { if k == e.key { ok = true } }
             if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
@@ -60,6 +65,14 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         if label.is_empty() || page.is_empty() { fail Problem { message: "kozuki.toml: every [[action]] needs a label and a page" } }
         actions.push(Action { label, page })
     }
+    let symbol = doc.get_str("symbol") ?? SYMBOLS[0]
+    let drawn = false
+    let names: Vec<str> = []
+    for s in SYMBOLS {
+        if s == symbol { drawn = true }
+        names.push("\"$s\"")
+    }
+    if !drawn { fail Problem { message: "kozuki.toml: there is no symbol \"$symbol\". Choose one of ${std.text.join(names, ", ")}" } }
     let base = doc.get_str("base") ?? ""
     if !base.is_empty() && !(base.starts_with("/") && base.ends_with("/")) { fail Problem { message: "kozuki.toml: base has to start and end with a slash" } }
     let anchors = doc.get_str("anchors") ?? "mdbook"
@@ -78,6 +91,7 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         source: doc.get_str("source") ?? "docs"
         out: doc.get_str("out") ?? "site"
         logo: doc.get_str("logo") ?? ""
+        symbol
         actions
         base
         vitepress: anchors == "vitepress"
@@ -90,6 +104,13 @@ test "settings that are left out get defaults" {
     assert c.source == "docs"
     assert c.out == "site"
     assert c.actions.len() == 0
+}
+
+test "the symbol is the stone unless the settings name another one" {
+    assert Config.parse("title = 'Ohara'")?.symbol == "stone"
+    assert Config.parse("title = 'Ohara'\nsymbol = 'tree'")?.symbol == "tree"
+    let e = try Config.parse("title = 'Ohara'\nsymbol = 'bush'")
+    assert e is .Err(p) && p.message.contains("bush") && p.message.contains("\"tree\"")
 }
 
 test "a misspelled setting is an error" {

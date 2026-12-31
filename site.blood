@@ -129,6 +129,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
         ("SEED", "${seed(c.title)}"),
+        ("SYMBOL", c.symbol.clone()),
         ("LEAD", lead),
         ("ACTIONS", actions),
         ("START", if p.intro.is_empty() { "" } else { "<div class=\"start\">${p.intro}</div>\n" }),

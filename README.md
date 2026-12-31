@@ -31,6 +31,7 @@ repo = "https://github.com/vss-island/poneglyph"         # for links to files ou
 source = "docs"                                          # the folder with SUMMARY.md; this is the default
 out = "site"                                             # this is the default
 logo = "images/symbol.svg"                               # an SVG inside the source folder
+symbol = "stone"                                         # what floats over the sea of the home page; this is the default
 base = "/poneglyph/"                                     # where the site is on its server, for a 404 page
 anchors = "vitepress"                                    # make the anchors of VitePress and not those of mdBook
 
@@ -58,6 +59,17 @@ As in mdBook, a `README.md` is the index of its folder:
 
 The home page starts with a picture, the title and the first paragraph of `index.md`. What else comes before its first
 section stands right below the picture, and every section gets a band of its own.
+
+The picture is an animation of one of these symbols. Each comes apart and closes again, and with reduced motion it stands still:
+
+| `symbol` | What it shows |
+| --- | --- |
+| `stone` | A carved cube that splits into shards |
+| `tree` | A tree with a crown of carved blocks |
+| `tortoise` | A tortoise with branches that grow out of its shell |
+| `apple` | An apple of metal ribs around a glowing core |
+| `neuron` | A neuron that sends signals to the nodes around it |
+| `owl` | An owl that spreads its wings |
 
 Links can lead to any file of the repository. Those to pages stay on the site, and the others open on GitHub.
 
