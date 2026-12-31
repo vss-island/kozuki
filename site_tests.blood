@@ -107,6 +107,7 @@ test "old addresses and missing ones lead somewhere" {
         put("/p/kozuki.toml", "title = 'O'\nbase = '/ohara/'\n[redirect]\n'old/x.html' = 'start/a.md'\n")?
         write(build("/p")?)?
         assert std.sys.Fs.read_text("/p/site/old/x.html")?.contains("url=../start/a.html")
+        assert std.sys.Fs.read_text("/p/site/old/x.html")?.contains("+ location.hash)")
         let gone = std.sys.Fs.read_text("/p/site/404.html")?
         assert gone.contains("href=\"/ohara/start/a.html\"")
         assert gone.contains("href=\"/ohara/kozuki/kozuki.css\"")
