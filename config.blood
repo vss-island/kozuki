@@ -1,0 +1,79 @@
+/// `kozuki.toml`: what a project says about its docs.
+namespace kozuki
+
+/// Something in the docs or their settings that a person has to fix.
+@derive(std.Show)
+pub struct Problem {
+    pub message: str
+}
+
+/// A button on the home page.
+pub struct Action {
+    pub label: str
+    pub page: str
+}
+
+pub struct Config {
+    pub title: str
+    pub tagline: str
+    /// The address of the repository on GitHub, or empty.
+    pub repo: str
+    /// The folder with `SUMMARY.md`, counted from the folder of `kozuki.toml`.
+    pub source: str
+    pub out: str
+    /// An SVG inside the source folder, or empty.
+    pub logo: str
+    pub actions: Vec<Action>
+}
+
+pub fn Config.parse(text: str) -> Config fails { Problem } {
+    let doc = try { toml.parse(text)? } catch {
+        toml.Error { line, msg, .. } => fail Problem { message: "kozuki.toml:$line: $msg" },
+    }
+    if doc is .Table(entries) {
+        for e in entries {
+            let known = ["title", "tagline", "repo", "source", "out", "logo", "action"]
+            let ok = false
+            for k in known { if k == e.key { ok = true } }
+            if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
+            else if ok && doc.get_str(e.key) is .None { fail Problem { message: "kozuki.toml: ${e.key} has to be a text in quotes" } }
+            if !ok { fail Problem { message: "kozuki.toml: there is no setting called \"${e.key}\"" } }
+        }
+    }
+    let .Some(title) = doc.get_str("title") else { fail Problem { message: "kozuki.toml: add a title, such as title = \"Poneglyph\"" } }
+    let actions: Vec<Action> = []
+    for a in doc.get_array("action") ?? [] {
+        let label = a.get_str("label") ?? ""
+        let page = a.get_str("page") ?? ""
+        if label.is_empty() || page.is_empty() { fail Problem { message: "kozuki.toml: every [[action]] needs a label and a page" } }
+        actions.push(Action { label, page })
+    }
+    Config {
+        title
+        tagline: doc.get_str("tagline") ?? ""
+        repo: doc.get_str("repo") ?? ""
+        source: doc.get_str("source") ?? "docs"
+        out: doc.get_str("out") ?? "site"
+        logo: doc.get_str("logo") ?? ""
+        actions
+    }
+}
+
+test "settings that are left out get defaults" {
+    let c = Config.parse("title = 'Ohara'")?
+    assert c.source == "docs"
+    assert c.out == "site"
+    assert c.actions.len() == 0
+}
+
+test "a misspelled setting is an error" {
+    let e = try Config.parse("title = 'Ohara'\ntaglin = 'x'")
+    assert e is .Err(p) && p.message.contains("taglin")
+}
+
+test "a setting of the wrong kind is an error" {
+    let e = try Config.parse("title = 'Ohara'\nout = ['public']")
+    assert e is .Err(p) && p.message.contains("out has to be")
+    let f = try Config.parse("title = 'Ohara'\n[action]\nlabel = 'x'\npage = 'y.md'")
+    assert f is .Err(p) && p.message.contains("[[action]]")
+}

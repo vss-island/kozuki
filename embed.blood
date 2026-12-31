@@ -1,0 +1,26 @@
+/// `blood run kozuki.embed.main` writes `theme.blood` from the files in `theme/`, so that the built
+/// program carries its theme with it. Run it after every change of those files.
+namespace kozuki.embed
+
+pub const FILES: [(str, str); 6] = [
+    ("SHELL", "shell.html"),
+    ("HOME", "home.html"),
+    ("PAGE", "page.html"),
+    ("CSS", "kozuki.css"),
+    ("JS", "kozuki.js"),
+    ("STONE", "stone.js"),
+]
+
+/// The source of `theme.blood`.
+pub fn source() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let out = "/// Made from the files in `theme/` by `blood run kozuki.embed.main`. Change those instead.\nnamespace kozuki.theme\n"
+    for (name, file) in FILES {
+        let text = std.sys.Fs.read_text("theme/$file")?
+        out.push("\npub const $name: str = r####\"$text\"####\n")
+    }
+    out
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } { std.sys.write_text("theme.blood", source()?)? }
+}

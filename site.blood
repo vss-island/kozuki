@@ -1,0 +1,296 @@
+/// The whole site: reads the pages, puts them in the theme and writes the files.
+namespace kozuki
+
+@derive(std.Json)
+priv struct IndexHeading {
+    pub id: str
+    pub text: str
+}
+
+@derive(std.Json)
+priv struct IndexPage {
+    pub url: str
+    pub title: str
+    pub section: str
+    pub sign: str
+    pub headings: Vec<IndexHeading>
+    pub words: str
+}
+
+@derive(std.Json)
+priv struct Index {
+    pub parts: Vec<str>
+    pub pages: Vec<IndexPage>
+}
+
+/// A file of the finished site.
+pub struct File {
+    pub path: str
+    pub text: str
+}
+
+/// The name that decides the sign of a page.
+priv fn sign_name(p: Page) -> str { kozuki.text.swap_end(p.entry.file, ".md", "").replace("/", "-") }
+
+/// Replaces each `{{KEY}}` of `template` once, from the start to the end, so that text of a page can't be taken for a key.
+pub fn fill(template: str, values: [(str, str)]) -> str {
+    let out = ""
+    let at: u64 = 0
+    while at < template.len() {
+        let open = template.find_from("{{", at) ?? template.len()
+        out.push(template[at..open])
+        if open == template.len() { break }
+        let close = template.find_from("}}", open) ?? template.len()
+        let key = template[open + 2..close].clone()
+        for (k, v) in values { if k == key { out.push(v) } }
+        at = close + 2
+    }
+    out
+}
+
+priv fn nav(pages: Vec<Page>, current: Page) -> str {
+    let out = ""
+    let section = ""
+    let open = false
+    for p in pages {
+        if p.url == "index.html" { continue }
+        if !open || p.entry.section != section {
+            if open { out.push("</div>") }
+            section = p.entry.section.clone()
+            open = true
+            out.push("<div>")
+            if !section.is_empty() { out.push("<h2>${kozuki.text.escape(section)}</h2>") }
+        }
+        let mark = if p.url == current.url { " aria-current=\"page\"" } else { "" }
+        out.push("<a href=\"${kozuki.text.escape(kozuki.text.link_between(current.url, p.url))}\"$mark>${kozuki.text.escape(p.entry.title)}</a>")
+    }
+    if open { out.push("</div>") }
+    out
+}
+
+priv fn next_links(pages: Vec<Page>, at: u64) -> str {
+    let out = ""
+    let here = pages[at].url.clone()
+    if at > 0 && pages[at - 1].url != "index.html" {
+        let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at - 1].url))
+        let title = kozuki.text.escape(pages[at - 1].entry.title)
+        out.push("<a href=\"$href\">${kozuki.glyph.svg(sign_name(pages[at - 1]))}<span><small>Previous</small>$title</span></a>")
+    }
+    if at + 1 < pages.len() {
+        let href = kozuki.text.escape(kozuki.text.link_between(here, pages[at + 1].url))
+        let title = kozuki.text.escape(pages[at + 1].entry.title)
+        out.push("<a class=\"n\" href=\"$href\"><span><small>Next</small>$title</span>${kozuki.glyph.svg(sign_name(pages[at + 1]))}</a>")
+    }
+    out
+}
+
+priv fn toc(p: Page) -> str {
+    if p.headings.is_empty() { return "" }
+    let out = "<nav id=\"k-toc\" aria-label=\"On this page\"><b>On this page</b>"
+    for h in p.headings { out.push("<a href=\"#${h.id}\">${kozuki.text.escape(h.text)}</a>") }
+    out.push("</nav>")
+    out
+}
+
+/// The start of `words`, cut after a word, for search engines.
+priv fn about(words: str) -> str {
+    let out = ""
+    for w in words.replace("\n", " ").split(" ") {
+        if w.is_empty() { continue }
+        if out.len() + w.len() > 155 { break }
+        if !out.is_empty() { out.push(" ") }
+        out.push(w)
+    }
+    kozuki.text.escape(out)
+}
+
+/// The anchor that the title of a page carries.
+priv fn top(p: Page) -> str { if p.top.is_empty() { "" } else { " id=\"${p.top}\"" } }
+
+priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
+    let p: view Page = pages[at]
+    let actions = ""
+    for a in c.actions { actions.push("<a href=\"${kozuki.text.encode(url_of(a.page))}\">${kozuki.text.escape(a.label)}</a>") }
+    if c.actions.is_empty() && pages.len() > 1 {
+        let q = if at == 0 { 1u64 } else { 0u64 }
+        actions = "<a href=\"${kozuki.text.encode(pages[q].url)}\">${kozuki.text.escape(pages[q].entry.title)}</a>"
+    }
+    let foot = if c.repo.is_empty() { "" } else { "<a href=\"${kozuki.text.escape(c.repo)}\">Source</a>" }
+    let lead = if c.tagline.is_empty() { p.lead.clone() } else { kozuki.text.escape(c.tagline) }
+    fill(kozuki.theme.HOME, [
+        ("NAV", nav(pages, p)),
+        ("TOP", top(p)),
+        ("NAME", kozuki.text.escape(c.title)),
+        ("LEAD", lead),
+        ("ACTIONS", actions),
+        ("START", if p.intro.is_empty() { "" } else { "<div class=\"start\">${p.intro}</div>\n" }),
+        ("HTML", p.html.clone()),
+        ("FOOT", foot),
+    ])
+}
+
+priv fn page_main(pages: Vec<Page>, at: u64) -> str {
+    let p: view Page = pages[at]
+    fill(kozuki.theme.PAGE, [
+        ("NAV", nav(pages, p)),
+        ("SECTION", kozuki.text.escape(p.entry.section)),
+        ("TOP", top(p)),
+        ("NAME", kozuki.text.escape(p.entry.title)),
+        ("SIGN", kozuki.glyph.svg(sign_name(p))),
+        ("HTML", p.html.clone()),
+        ("NEXT", next_links(pages, at)),
+        ("TOC", toc(p)),
+    ])
+}
+
+/// The page at `at` as a whole HTML document. `logo` is the source of an SVG, or empty.
+pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
+    let p: view Page = pages[at]
+    let home = p.url == "index.html"
+    let root = kozuki.text.to_root(p.url)
+    let name = kozuki.text.escape(c.title)
+    let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
+    fill(kozuki.theme.SHELL, [
+        ("ROOT", root.clone()),
+        ("TITLE", title),
+        ("ABOUT", if home && !c.tagline.is_empty() { kozuki.text.escape(c.tagline) } else { about(p.words) }),
+        ("ICON", if c.logo.is_empty() { "" } else { "<link rel=\"icon\" href=\"$root${kozuki.text.encode(c.logo)}\">\n" }),
+        ("LOGO", logo.clone()),
+        ("NAME", name),
+        ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
+        ("MAIN", if home { home_main(c, pages, at) } else { page_main(pages, at) }),
+        ("SCRIPT", if home { "<script src=\"kozuki/stone.js\"></script>\n" } else { "" }),
+    ])
+}
+
+priv fn one_space(words: str) -> str {
+    let kept: Vec<str> = []
+    for w in words.replace("\n", " ").split(" ") { if !w.is_empty() { kept.push(w.clone()) } }
+    std.text.join(kept, " ")
+}
+
+pub fn search_index(pages: Vec<Page>) -> str {
+    let parts: Vec<str> = []
+    for d in kozuki.glyph.PARTS { parts.push(d.clone()) }
+    let out: Vec<IndexPage> = []
+    for p in pages {
+        if p.url == "index.html" { continue }
+        let headings: Vec<IndexHeading> = []
+        for h in p.headings { headings.push(IndexHeading { id: h.id.clone(), text: h.text.clone() }) }
+        out.push(IndexPage {
+            url: kozuki.text.encode(p.url), title: p.entry.title.clone(), section: p.entry.section.clone()
+            sign: kozuki.glyph.strokes(sign_name(p)), headings, words: one_space(p.words)
+        })
+    }
+    std.json.encode(Index { parts, pages: out })
+}
+
+/// Every file that isn't Markdown under `dir`, counted from `top`.
+priv fn find_assets(top: str, dir: str, mut out: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    for e in std.sys.Fs.list(if dir.is_empty() { top.clone() } else { "$top/$dir" })? {
+        if e.name.starts_with(".") { continue }
+        let path = if dir.is_empty() { e.name.clone() } else { "$dir/${e.name}" }
+        if e.kind is .Dir { find_assets(top, path, mut out)? }
+        else if e.kind is .File && !e.name.ends_with(".md") { let _ = out.insert(path) }
+    }
+}
+
+/// A site that is ready to be written.
+pub struct Built {
+    pub out: str
+    pub source: str
+    pub files: Vec<File>
+    pub assets: Vec<str>
+    pub pages: u64
+}
+
+priv fn read(path: str, shown: str) -> str needs { std.sys.Fs } fails { Problem } {
+    try { std.sys.Fs.read_text(path)? } catch {
+        std.sys.IoError { .. } => fail Problem { message: "$shown can't be read. Is it there?" },
+        std.Malformed { .. } => fail Problem { message: "$shown isn't UTF-8 text" },
+    }
+}
+
+/// `path` from the root of the file system, with links followed. The end of it doesn't have to exist.
+priv fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    try { std.sys.Fs.resolve(path)? } catch {
+        std.sys.IoError { kind: .NotFound, .. } => {
+            let parent = std.path.parent(path) ?? "."
+            let name = std.path.file_name(path) ?? ""
+            if name.is_empty() || parent == path { return path.clone() }
+            std.path.join(real(if parent.is_empty() { "." } else { parent })?, name)
+        },
+        _ => ?,
+    }
+}
+
+priv fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
+
+/// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
+/// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
+pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
+    let c = Config.parse(read(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
+    let source = std.path.normalize(std.path.join(dir, c.source))
+    let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
+    let (from, target) = (real(source)?, real(out)?)
+    if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
+        fail Problem { message: "The site can't go to \"$out\". It needs a folder of its own, outside of ${c.source}" }
+    }
+    let list = entries(read("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
+    let site = Site {
+        files: Set.new(), pages: Map.new(), assets: Set.new()
+        blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
+        source: c.source.clone()
+    }
+    find_assets(source, "", mut site.assets)?
+    for e in list {
+        let url = url_of(e.file)
+        if site.pages.lookup(url) is .Some(other) { fail Problem { message: "${e.file} and $other would both become $url. Keep one of them" } }
+        site.pages.insert(url, e.file.clone())
+        let _ = site.files.insert(e.file.clone())
+    }
+    if !site.pages.contains("index.html") { fail Problem { message: "SUMMARY.md needs an index.md or a README.md, which becomes the home page" } }
+    for a in c.actions {
+        if !site.files.contains(a.page) { fail Problem { message: "kozuki.toml: the button \"${a.label}\" leads to ${a.page}, which isn't in SUMMARY.md" } }
+    }
+    let logo = ""
+    if !c.logo.is_empty() {
+        if !c.logo.ends_with(".svg") { fail Problem { message: "kozuki.toml: the logo has to be an SVG" } }
+        logo = read("$source/${c.logo}", c.logo)?
+    }
+    let pages: Vec<Page> = []
+    for e in move list {
+        let text = read("$source/${e.file}", "${c.source}/${e.file}")?
+        let home = url_of(e.file) == "index.html"
+        pages.push(render(move e, text, site, home))
+    }
+    let wrong = broken_links(pages)
+    if !wrong.is_empty() { fail Problem { message: std.text.join(wrong, "\n") } }
+    let files: Vec<File> = [
+        File { path: "kozuki/kozuki.css", text: kozuki.theme.CSS }
+        File { path: "kozuki/kozuki.js", text: kozuki.theme.JS }
+        File { path: "kozuki/stone.js", text: kozuki.theme.STONE }
+        File { path: "search.json", text: search_index(pages) }
+    ]
+    for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
+    for f in files {
+        if site.assets.contains(f.path) { fail Problem { message: "${c.source}/${f.path} has the name of a file that Kozuki writes. Rename it or delete it" } }
+    }
+    Built { out, source, files, assets: site.assets.items_view().to_vec(), pages: pages.len() }
+}
+
+/// Writes a site. Files that are there from an earlier build and no longer belong to it are left alone.
+pub fn write(b: Built) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let made: Set<str> = Set.new()
+    for f in b.files { make_folder(b.out, f.path, mut made)?; std.sys.write_text("${b.out}/${f.path}", f.text)? }
+    for a in b.assets {
+        make_folder(b.out, a, mut made)?
+        let bytes = std.sys.Fs.read("${b.source}/$a")?
+        std.sys.Fs.write("${b.out}/$a", bytes)?
+    }
+}
+
+priv fn make_folder(out: str, path: str, mut made: Set<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = kozuki.text.folder(path)
+    if made.insert(dir.clone()) { std.sys.Fs.make_dir_all(if dir.is_empty() { out.clone() } else { "$out/$dir" })? }
+}

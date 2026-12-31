@@ -1,0 +1,6 @@
+title = "Example"
+tagline = "A small site that shows what Kozuki makes of a folder of Markdown."
+
+[[action]]
+label = "Write a page"
+page = "guides/write.md"

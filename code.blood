@@ -1,0 +1,114 @@
+/// Code blocks: colours, and a statement joined with its result.
+namespace kozuki.code
+
+pub struct Block {
+    pub lang: str
+    pub text: str
+}
+
+/// The first word of a fence, so that `sql,ignore` is `sql`.
+pub fn lang_of(info: str) -> str {
+    let t = info.trim()
+    let end = t.len()
+    for i in 0..t.len() { if t.byte(i) == ',' || t.byte(i) == ' ' || t.byte(i) == '{' { end = i; break } }
+    let l = std.text.ascii_lower_str(t[0..end].clone())
+    if l.is_empty() { "text" } else { l }
+}
+
+priv fn label(lang: str) -> str {
+    match lang {
+        "sh" | "bash" | "shell" | "zsh" => "Shell",
+        "console" => "Console",
+        "sql" => "SQL",
+        "js" | "javascript" => "JavaScript",
+        "ts" | "typescript" => "TypeScript",
+        "rust" | "rs" => "Rust",
+        "py" | "python" => "Python",
+        "go" => "Go",
+        "java" => "Java",
+        "toml" => "TOML",
+        "yaml" | "yml" => "YAML",
+        "json" => "JSON",
+        "html" => "HTML",
+        "css" => "CSS",
+        "diff" => "Diff",
+        "blood" => "Blood",
+        "text" | "txt" => "Text",
+        _ => kozuki.text.escape(lang),
+    }
+}
+
+priv fn class_of(tone: syntax.Tone) -> str {
+    match tone {
+        .Keyword => "k",
+        .StringLit => "s",
+        .Comment => "c",
+        .Number | .Constant => "n",
+        .Function => "f",
+        .Type => "t",
+        .Addition => "add",
+        .Deletion => "del",
+        .Plain | .Space | .Property | .Parameter | .Variable | .Operator | .Punctuation | .Info => "",
+    }
+}
+
+/// `b` as HTML with a class on each coloured word. Lines that start with `ERROR:` stand out in plain text.
+pub fn paint(b: Block) -> str {
+    let plain = b.lang is "text" | "txt" | "console"
+    let known = !(syntax.lang_from_name(b.lang) is .Plain)
+    let lexer = syntax.start(if plain { "" } else if known { b.lang } else { "generic" })
+    let out = ""
+    let spans: Vec<syntax.Span> = []
+    let lines = b.text.split("\n")
+    let last = lines.len()
+    // The fence ends with a line break that isn't part of the code.
+    if last > 0 && lines[last - 1].is_empty() { last -= 1 }
+    for i in 0..last {
+        if i > 0 { out.push("\n") }
+        let line = lines[i].clone()
+        if plain {
+            let e = kozuki.text.escape(line)
+            if line.starts_with("ERROR:") { out.push("<b class=\"err\">$e</b>") } else { out.push(e) }
+            continue
+        }
+        spans.clear()
+        syntax.lex_line(mut lexer, line, mut spans)
+        let at: u64 = 0
+        for s in spans {
+            if s.start > at { out.push(kozuki.text.escape(line[at..s.start].clone())) }
+            let e = kozuki.text.escape(line[s.start..s.end].clone())
+            let c = class_of(s.tone)
+            if c.is_empty() { out.push(e) } else { out.push("<i class=\"$c\">$e</i>") }
+            at = s.end
+        }
+        if at < line.len() { out.push(kozuki.text.escape(line[at..line.len()].clone())) }
+    }
+    out
+}
+
+/// A code block with its name and a button to copy it. `result` is what the code prints.
+pub fn figure(b: Block, result: Option<Block>) -> str {
+    let out = "<figure class=\"code\"><figcaption>${label(b.lang)}<button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\"><code>${paint(b)}</code></pre>"
+    if result is .Some(r) { out.push("<pre class=\"res\" tabindex=\"0\" aria-label=\"Result\"><code>${paint(r)}</code></pre>") }
+    out.push("</figure>")
+    out
+}
+
+/// True when `next` is what `b` prints, so both belong in one block.
+pub fn answers(b: Block, next: Block) -> bool { b.lang == "sql" && next.lang == "text" }
+
+test "code is escaped and coloured" {
+    let h = paint(Block { lang: "sql", text: "SELECT 1 < 2;\n" })
+    assert h.contains("<i class=\"k\">SELECT</i>")
+    assert h.contains("&lt;")
+    assert !h.contains("\n")
+}
+
+test "errors stand out in results" {
+    assert paint(Block { lang: "text", text: "ERROR:  23505\n" }) == "<b class=\"err\">ERROR:  23505</b>"
+}
+
+test "the first word of a fence is its language" {
+    assert lang_of("sql,ignore") == "sql"
+    assert lang_of("") == "text"
+}

@@ -1,0 +1,5 @@
+namespace kozuki.embed
+
+test "the program carries the theme as it is in the folder" {
+    provide { std.sys.Host } { assert std.sys.Fs.read_text("theme.blood")? == source()? }
+}

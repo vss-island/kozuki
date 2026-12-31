@@ -1,0 +1,409 @@
+/// One page: Markdown in, HTML out, together with what the rest of the site has to know about it.
+namespace kozuki
+
+pub struct Heading {
+    pub id: str
+    /// The words of the heading, without any HTML.
+    pub text: str
+}
+
+/// A link that has to lead somewhere, checked once all pages are known.
+pub struct Link {
+    pub to: str
+    pub anchor: str
+    /// How the link is written in the Markdown.
+    pub written: str
+}
+
+pub struct Page {
+    pub entry: Entry
+    pub url: str
+    /// The anchor of the first heading, which the theme shows above the page, or empty.
+    pub top: str
+    /// The first paragraph of a home page, which its picture carries.
+    pub lead: str
+    /// What stands between that paragraph and the first heading of a home page.
+    pub intro: str
+    pub html: str
+    /// Headings of the second level.
+    pub headings: Vec<Heading>
+    /// Every anchor of the page.
+    pub anchors: Vec<str>
+    pub links: Vec<Link>
+    /// The words of the page, for the search.
+    pub words: str
+    pub broken: Vec<str>
+}
+
+/// What a page may link to.
+pub struct Site {
+    /// The Markdown files that are pages.
+    pub files: Set<str>
+    /// The Markdown file behind the address of each page.
+    pub pages: Map<str, str>
+    /// Other files of the source folder, such as pictures. They are copied as they are.
+    pub assets: Set<str>
+    /// The address that files outside the docs have, without a slash at the end, or empty.
+    pub blob: str
+    /// The source folder, counted from the top of the repository.
+    pub source: str
+}
+
+priv struct Writer {
+    priv page: Page
+    /// The home page puts its sections in bands and leaves out its first heading.
+    priv home: bool
+    priv in_section: bool
+    priv titled: bool
+    priv waiting: Option<kozuki.code.Block>
+    priv used: Set<str>
+}
+
+/// The text of a paragraph, heading or cell while it is read.
+priv struct Inline {
+    priv html: str
+    priv words: str
+    /// How many pictures are open. Their descriptions can hold other pictures.
+    priv images: u64
+}
+
+/// The file that a page becomes. As in mdBook, a README is the index of its folder.
+pub fn url_of(file: str) -> str {
+    let folder = kozuki.text.folder(file)
+    let name = if folder.is_empty() { file.clone() } else { file[folder.len() + 1..file.len()].clone() }
+    if std.text.lower(name) == "readme.md" { return if folder.is_empty() { "index.html" } else { "$folder/index.html" } }
+    kozuki.text.swap_end(file, ".md", ".html")
+}
+
+/// Whether `dest` names another site, or something that isn't a page, such as `tel:`.
+priv fn has_scheme(dest: str) -> bool {
+    if dest.starts_with("//") { return true }
+    for i in 0..dest.len() {
+        let b = dest.byte(i)
+        if b == ':' { return i > 0 && std.text.is_ascii_alpha(dest.byte(0)) }
+        if !std.text.is_ascii_alnum(b) && b != '+' && b != '-' && b != '.' { return false }
+    }
+    false
+}
+
+/// Notes the anchors that raw HTML makes: every `id`, and the `name` of older links.
+priv fn note_ids(mut p: Page, html: str) {
+    for key in ["id=", "name="] {
+        let at = html.find(key) ?? html.len()
+        while at < html.len() {
+            let from = at + key.len()
+            if at > 0 && std.text.is_ascii_space(html.byte(at - 1)) && from < html.len() {
+                let quote = html.byte(from)
+                let quoted = quote == '"' || quote == '\''
+                let start = if quoted { from + 1 } else { from }
+                let end = start
+                while end < html.len() {
+                    let b = html.byte(end)
+                    if if quoted { b == quote } else { b == '>' || std.text.is_ascii_space(b) } { break }
+                    end += 1
+                }
+                if end > start { p.anchors.push(html[start..end].clone()) }
+            }
+            at = html.find_from(key, from) ?? html.len()
+        }
+    }
+}
+
+/// The address that `dest` has on the site. A link to another page is noted, so that it can be checked.
+priv fn resolve(mut p: Page, site: Site, dest: str) -> str {
+    if has_scheme(dest) { return dest.clone() }
+    let hash = dest.find("#") ?? dest.len()
+    let query = dest[0..hash].find("?") ?? hash
+    let path = kozuki.text.decode(dest[0..query].clone())
+    // What stands after the path stays as it is written.
+    let tail = dest[query..dest.len()].clone()
+    let anchor = if hash < dest.len() { kozuki.text.decode(dest[hash + 1..dest.len()].clone()) } else { "" }
+    if path.is_empty() {
+        p.links.push(Link { to: p.entry.file.clone(), anchor, written: dest.clone() })
+        return dest.clone()
+    }
+    let file = std.path.normalize(std.path.join(kozuki.text.folder(p.entry.file), path))
+    let page = if site.files.contains(file) { file.clone() } else { site.pages.lookup(file) ?? "" }
+    if !page.is_empty() {
+        let href = kozuki.text.link_between(p.url, url_of(page))
+        href.push(tail)
+        p.links.push(Link { to: page, anchor, written: dest.clone() })
+        return href
+    }
+    if site.assets.contains(file) {
+        let href = kozuki.text.link_between(p.url, file)
+        href.push(tail)
+        return href
+    }
+    if file.starts_with("..") && !site.blob.is_empty() {
+        let at = std.path.normalize(std.path.join(site.source, file))
+        if !at.starts_with("..") {
+            let href = "${site.blob}/${kozuki.text.encode(at)}"
+            href.push(tail)
+            return href
+        }
+    }
+    p.broken.push("${p.entry.file}: \"$dest\" leads to nothing")
+    dest.clone()
+}
+
+priv fn put_inline(mut p: Page, site: Site, mut o: Inline, ev: md.Inline) {
+    // What describes a picture is plain text, so only the words of it stay.
+    if o.images > 0 {
+        match ev {
+            .Text { text } | .Code { text } | .Autolink { text, .. } => {
+                let t = std.text.from_utf8_slice(text) ?? ""
+                o.html.push(kozuki.text.escape(t))
+                o.words.push(t)
+            },
+            .Break { .. } => { o.html.push(" "); o.words.push(" ") },
+            .Image { .. } => o.images += 1,
+            .EndImage => {
+                o.images -= 1
+                if o.images == 0 { o.html.push("\">") }
+            },
+            _ => (),
+        }
+        return
+    }
+    match ev {
+        .Text { text } => {
+            let t = std.text.from_utf8_slice(text) ?? ""
+            o.html.push(kozuki.text.escape(t))
+            o.words.push(t)
+        },
+        .Code { text } => {
+            let t = std.text.from_utf8_slice(text) ?? ""
+            o.html.push("<code>${kozuki.text.escape(t)}</code>")
+            o.words.push(t)
+        },
+        .Html { text } => {
+            let t = std.text.from_utf8_slice(text) ?? ""
+            note_ids(mut p, t)
+            o.html.push(t)
+        },
+        .Autolink { kind, text, .. } => {
+            let raw = std.text.from_utf8_slice(text) ?? ""
+            let t = kozuki.text.escape(raw)
+            let before = match kind { .Email => "mailto:", .Www => "https://", .Uri | .Address => "" }
+            o.html.push("<a href=\"$before$t\">$t</a>")
+            o.words.push(raw)
+        },
+        .Open { tag } => o.html.push(match tag { .Em => "<em>", .Strong => "<strong>", .Del => "<del>" }),
+        .Close { tag } => o.html.push(match tag { .Em => "</em>", .Strong => "</strong>", .Del => "</del>" }),
+        .Link { dest, title, .. } => {
+            let href = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? ""))
+            o.html.push("<a href=\"$href\"")
+            if title is .Some(t) { o.html.push(" title=\"${kozuki.text.escape(std.text.from_utf8_slice(t) ?? "")}\"") }
+            o.html.push(">")
+        },
+        .EndLink => o.html.push("</a>"),
+        .Image { dest, .. } => {
+            let src = kozuki.text.escape(resolve(mut p, site, std.text.from_utf8_slice(dest) ?? ""))
+            o.images = 1
+            o.html.push("<img loading=\"lazy\" src=\"$src\" alt=\"")
+        },
+        .EndImage => (),
+        .Break { kind } => {
+            o.html.push(match kind { .Soft => "\n", .Hard => "<br>\n" })
+            o.words.push(" ")
+        },
+    }
+}
+
+/// Writes the code block that waits for its result.
+priv fn settle(mut w: Writer, result: Option<kozuki.code.Block>) {
+    let b = std.mem.take(mut w.waiting)
+    if b is .Some(block) { w.page.html.push(kozuki.code.figure(block, result)) }
+}
+
+/// Where the text of a heading ends when it names its own anchor, as in `Install {#setup}`, and that anchor.
+priv fn own_anchor(heading: str) -> (u64, str) {
+    let whole = (heading.len(), "")
+    if !heading.ends_with("}") || !heading.contains("{") { return whole }
+    let open = heading.rfind("{") ?? 0
+    let inside = heading[open + 1..heading.len() - 1].trim().clone()
+    if !inside.starts_with("#") || inside.len() == 1 || inside.contains(" ") { return whole }
+    (open, inside[1..inside.len()].clone())
+}
+
+priv fn put_heading(mut w: Writer, site: Site, level: u64, source: [u8], mut inlines: md.Inlines) {
+    let (end, own) = own_anchor((std.text.from_utf8_slice(source) ?? "").trim().clone())
+    let text = if own.is_empty() { source } else { source[0..end] }
+    let o = Inline { html: "", words: "", images: 0 }
+    inlines.parse(text) { ev => put_inline(mut w.page, site, mut o, ev) }
+    let name = if own.is_empty() { kozuki.text.anchor(o.words) } else { own }
+    let id = name.clone()
+    let n: u64 = 0
+    while !w.used.insert(id.clone()) { n += 1; id = "$name-$n" }
+    w.page.anchors.push(id.clone())
+    if level == 1 && !w.titled {
+        w.titled = true
+        w.page.top = id
+        return
+    }
+    w.page.words.push(" ${o.words}. ")
+    if level == 2 {
+        w.page.headings.push(Heading { id: id.clone(), text: o.words.clone() })
+        if w.home {
+            if w.in_section { w.page.html.push("</div></section>\n") }
+            else { w.page.intro = std.mem.take(mut w.page.html) }
+            w.in_section = true
+            w.page.html.push("<section><h2 id=\"$id\">${o.html}</h2><div class=\"body\">")
+            return
+        }
+    }
+    // A link can't stand inside another one.
+    if o.html.contains("<a ") { w.page.html.push("<h$level id=\"$id\">${o.html}</h$level>\n"); return }
+    w.page.html.push("<h$level id=\"$id\"><a href=\"#$id\">${o.html}</a></h$level>\n")
+}
+
+/// Turns a quote that starts with `[!NOTE]` or one of its kind into a box with that name on it.
+priv fn put_note(mut w: Writer, mut o: Inline) {
+    if !w.page.html.ends_with("<blockquote>") || !o.html.starts_with("[!") { return }
+    for (mark, name) in [("[!NOTE]", "Note"), ("[!TIP]", "Tip"), ("[!IMPORTANT]", "Important"), ("[!WARNING]", "Warning"), ("[!CAUTION]", "Caution")] {
+        let end = o.html.find("\n") ?? o.html.len()
+        if o.html[0..end].trim() != mark { continue }
+        w.page.html = kozuki.text.swap_end(w.page.html, "<blockquote>", "<blockquote class=\"${std.text.lower(name)}\"><p><strong>$name</strong></p>\n")
+        o.html = o.html[end..o.html.len()].trim().clone()
+        return
+    }
+}
+
+priv fn align_of(a: md.Align) -> str {
+    match a {
+        .Left => " class=\"left\"",
+        .Center => " class=\"center\"",
+        .Right => " class=\"right\"",
+        .None => "",
+    }
+}
+
+priv fn put_cell(mut w: Writer, site: Site, tag: str, class: str, cell: [u8], mut inlines: md.Inlines) {
+    let o = Inline { html: "", words: "", images: 0 }
+    inlines.parse_cell(cell) { ev => put_inline(mut w.page, site, mut o, ev) }
+    w.page.html.push("<$tag$class>${o.html}</$tag>")
+    w.page.words.push("${o.words} ")
+}
+
+priv fn put_table(mut w: Writer, site: Site, text: [u8], columns: [md.TableColumn], body: u64, mut inlines: md.Inlines) {
+    w.page.html.push("<div class=\"scroll\" tabindex=\"0\"><table><thead><tr>")
+    for c in columns { put_cell(mut w, site, "th", align_of(c.align), c.cell.slice(text), mut inlines) }
+    w.page.html.push("</tr></thead><tbody>")
+    let at = body
+    let cells: Vec<md.Span> = []
+    while at < text.len() {
+        let end = std.bytes.find_byte(text, at, text.len(), '\n')
+        let row = text[at..end]
+        at = end + 1
+        if row.len() == 0 { continue }
+        cells.clear()
+        md.split_table_row(row, mut cells)
+        w.page.html.push("<tr>")
+        for i in 0..columns.len() {
+            let cell: [u8] = if i < cells.len() { cells[i].slice(row) } else { row[0..0] }
+            put_cell(mut w, site, "td", align_of(columns[i].align), cell, mut inlines)
+        }
+        w.page.html.push("</tr>\n")
+    }
+    w.page.html.push("</tbody></table></div>\n")
+}
+
+priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlines: md.Inlines) {
+    let text = batch.text
+    let event = batch.events[at]
+    if event is .Code { info, text: span } {
+        let b = kozuki.code.Block {
+            lang: kozuki.code.lang_of(std.text.from_utf8_slice(info.slice(text)) ?? "")
+            text: std.text.from_utf8_slice(span.slice(text)) ?? ""
+        }
+        w.page.words.push(" ${b.text} ")
+        if w.waiting is .Some(first) && kozuki.code.answers(first, b) {
+            settle(mut w, .Some(b))
+        } else {
+            settle(mut w, .None)
+            w.waiting = .Some(b)
+        }
+        return
+    }
+    settle(mut w, .None)
+    match event {
+        .Quote { count } => for _ in 0..count { w.page.html.push("<blockquote>") },
+        .EndQuote { count } => for _ in 0..count { w.page.html.push("</blockquote>\n") },
+        .Item { kind, position, task } => {
+            if position is .First { .. } {
+                match kind {
+                    .Bullet => w.page.html.push("<ul>\n"),
+                    .Ordered { start } => if start == 1 { w.page.html.push("<ol>\n") } else { w.page.html.push("<ol start=\"$start\">\n") },
+                }
+            }
+            w.page.html.push("<li>")
+            match task {
+                .Checked => w.page.html.push("<input type=\"checkbox\" checked disabled> "),
+                .Unchecked => w.page.html.push("<input type=\"checkbox\" disabled> "),
+                .None => (),
+            }
+        },
+        .EndItem => w.page.html.push("</li>\n"),
+        .EndList { kind, count } => {
+            for _ in 0..count { w.page.html.push(if kind is .Bullet { "</li></ul>\n" } else { "</li></ol>\n" }) }
+        },
+        .Heading { level, text: span } => put_heading(mut w, site, level, span.slice(text), mut inlines),
+        .Para { text: span, .. } => {
+            let o = Inline { html: "", words: "", images: 0 }
+            inlines.parse(span.slice(text)) { ev => put_inline(mut w.page, site, mut o, ev) }
+            w.page.words.push("${o.words} ")
+            if w.home && !w.in_section && w.page.lead.is_empty() { w.page.lead = o.html; return }
+            put_note(mut w, mut o)
+            if md.is_tight_para(batch.events, at) { w.page.html.push(o.html) }
+            else if !o.html.is_empty() { w.page.html.push("<p>${o.html}</p>\n") }
+        },
+        .Rule => w.page.html.push("<hr>\n"),
+        .Raw { text: span } => {
+            // The picture of the home page takes the place of what a project drew there itself.
+            if w.home && !w.in_section { return }
+            let html = std.text.from_utf8_slice(span.slice(text)) ?? ""
+            note_ids(mut w.page, html)
+            w.page.html.push(html)
+            w.page.html.push("\n")
+        },
+        .Table { text: span, layout } => {
+            put_table(mut w, site, span.slice(text), batch.columns[layout.start..layout.end], layout.body, mut inlines)
+        },
+        .Code { .. } => (),
+    }
+}
+
+/// Reads the Markdown of `entry`.
+pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
+    let url = url_of(entry.file)
+    let w = Writer {
+        page: Page {
+            entry, url, top: "", lead: "", intro: "", html: "", headings: [], anchors: [], links: [], words: "", broken: []
+        }
+        home, in_section: false, titled: false, waiting: .None, used: Set.new()
+    }
+    md.parse_events(source, .Gfm) { batch, mut inlines =>
+        for at in 0..batch.events.len() { put_block(mut w, site, batch, at, mut inlines) }
+    }
+    settle(mut w, .None)
+    if w.in_section { w.page.html.push("</div></section>\n") }
+    w.page
+}
+
+/// What is wrong with the links of `pages`, one line for each.
+pub fn broken_links(pages: Vec<Page>) -> Vec<str> {
+    let out: Vec<str> = []
+    for p in pages {
+        for b in p.broken { out.push(b.clone()) }
+        for l in p.links {
+            if l.anchor.is_empty() { continue }
+            for q in pages {
+                if q.entry.file == l.to && !q.anchors.contains(l.anchor) {
+                    out.push("${p.entry.file}: \"${l.written}\" names a heading that ${q.entry.file} doesn't have")
+                }
+            }
+        }
+    }
+    out
+}

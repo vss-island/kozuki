@@ -1,0 +1,91 @@
+/// Small text helpers shared by the renderer and the page templates.
+namespace kozuki.text
+
+/// `s` with the characters that mean something in HTML replaced, safe in text and in attributes.
+pub fn escape(s: str) -> str {
+    s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
+}
+
+/// The anchor of a heading, made the way mdBook makes it, so that existing links keep working.
+/// Letters of every language stay, and a heading without any gets the anchor `section`.
+pub fn anchor(heading: str) -> str {
+    let out = ""
+    for c in std.text.lower(heading.trim()).chars() {
+        if std.text.is_alphanumeric(c) || c == '-' || c == '_' { out.push_char(c) }
+        else if std.text.is_whitespace(c) { out.push("-") }
+    }
+    if out.is_empty() { "section" } else { out }
+}
+
+/// `s` with each `%20` and the like as the character it stands for, or as it is when that isn't text.
+pub fn decode(s: str) -> str {
+    let out = ""
+    try { std.url.decode_segment(s, mut out)?; out } catch { std.Malformed { .. } => s.clone() }
+}
+
+/// The path of a file as part of an address: a space becomes `%20`, and slashes stay.
+pub fn encode(path: str) -> str {
+    let out = ""
+    let first = true
+    for part in path.split("/") {
+        if !first { out.push("/") }
+        first = false
+        std.url.encode_component(mut out, part)
+    }
+    out
+}
+
+/// `path` without the ending `from`, with `to` in its place.
+pub fn swap_end(path: str, from: str, to: str) -> str {
+    if !path.ends_with(from) { return path.clone() }
+    let out = path[0..path.len() - from.len()].clone()
+    out.push(to)
+    out
+}
+
+/// The way from a page back to the folder of the site: empty for the home page, `../` once for each folder.
+pub fn to_root(url: str) -> str {
+    let out = ""
+    for i in 0..url.len() { if url.byte(i) == '/' { out.push("../") } }
+    out
+}
+
+/// The folder of a page, or an empty text for a page at the top.
+pub fn folder(path: str) -> str {
+    let end: u64 = 0
+    for i in 0..path.len() { if path.byte(i) == '/' { end = i } }
+    path[0..end].clone()
+}
+
+/// The address of the file `to` in a link on the page `from`, both counted from the folder of the site.
+pub fn link_between(from: str, to: str) -> str {
+    let base = folder(from)
+    if base.is_empty() { return encode(to) }
+    let prefix = "$base/"
+    if to.starts_with(prefix) { return encode(to[prefix.len()..to.len()]) }
+    let out = to_root(from)
+    out.push(encode(to))
+    out
+}
+
+test "anchors match those of mdBook" {
+    assert anchor("1. Make the tables") == "1-make-the-tables"
+    assert anchor("What `COMMIT` does, exactly?") == "what-commit-does-exactly"
+    assert anchor("Überblick") == "überblick"
+    assert anchor("日本語 の 本") == "日本語-の-本"
+    assert anchor("::") == "section"
+}
+
+test "links between folders" {
+    assert link_between("index.html", "start/install.html") == "start/install.html"
+    assert link_between("start/a.html", "start/b.html") == "b.html"
+    assert link_between("start/a.html", "guides/b.html") == "../guides/b.html"
+    assert link_between("start/a.html", "files/my file.pdf") == "../files/my%20file.pdf"
+    assert decode("my%20file.pdf") == "my file.pdf"
+    assert decode("100%.md") == "100%.md"
+    assert to_root("a/b/c.html") == "../../"
+}
+
+test "text is safe inside HTML" {
+    assert escape("<a href=\"x\">&") == "&lt;a href=&quot;x&quot;&gt;&amp;"
+}

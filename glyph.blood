@@ -1,0 +1,54 @@
+/// Every page gets a carved sign of its own: nine strokes chosen by a hash of the page's name.
+namespace kozuki.glyph
+
+/// The strokes that a sign is made of, each drawn in a 28 by 28 cell.
+pub const PARTS: [str; 10] = [
+    "M2 2H26V26H2Z",
+    "M2 2H26V14H14V26H2",
+    "M2 2V26H26",
+    "M2 14H26M14 2V26",
+    "M2 2H26M2 14H26M2 26H26",
+    "M26 2H2V26H26M14 14H26",
+    "M2 26V2H26V26",
+    "M2 2L26 26M26 2V12",
+    "M9 9H19V19H9Z",
+    "M2 2H26V26M2 14H14V26",
+]
+
+/// The nine strokes of `name`, as digits that index `PARTS`. The same name always gives the same sign.
+@overflow(wrap)
+pub fn strokes(name: str) -> str {
+    let h: u32 = 2_166_136_261
+    for i in 0..name.len() { h = (h ^ name.byte(i).to_u32()) * 16_777_619 }
+    // A generator that starts at zero stays there.
+    if h == 0 { h = 1 }
+    let out = ""
+    for _ in 0..9u64 {
+        h = h ^ (h << 13)
+        h = h ^ (h >> 17)
+        h = h ^ (h << 5)
+        std.text.push_u64(mut out, (h % 10).to_u64())
+    }
+    out
+}
+
+/// The sign of `name` as inline SVG.
+pub fn svg(name: str) -> str {
+    let digits = strokes(name)
+    let out = "<svg class=\"glyph\" viewBox=\"0 0 104 104\" aria-hidden=\"true\">"
+    for i in 0..9u64 {
+        let x = i % 3
+        let y = i / 3
+        let part = PARTS[(digits.byte(i) - '0').to_u64()]
+        out.push("<path pathLength=\"1\" style=\"--d:${x + y}\" transform=\"translate(${4 + x * 34} ${4 + y * 34})\" d=\"$part\"/>")
+    }
+    out.push("</svg>")
+    out
+}
+
+test "a name always gives the same nine strokes" {
+    let a = strokes("start-first-ledger")
+    assert a.len() == 9
+    assert a == strokes("start-first-ledger")
+    assert a != strokes("start-install")
+}

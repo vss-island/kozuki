@@ -1,0 +1,73 @@
+/// `SUMMARY.md`: the pages of a site, in order. It is the same file that mdBook reads.
+namespace kozuki
+
+/// One page of the list, before it is read.
+pub struct Entry {
+    pub section: str
+    pub title: str
+    /// The Markdown file, counted from the source folder.
+    pub file: str
+}
+
+pub fn entries(summary: str) -> Vec<Entry> fails { Problem } {
+    let out: Vec<Entry> = []
+    let seen: Set<str> = Set.new()
+    let section = ""
+    let first = true
+    let n: u64 = 0
+    for line in summary.lines() {
+        n += 1
+        let t = line.trim()
+        if t.starts_with("# ") {
+            // A heading before all pages is the title of the list itself.
+            if !first { section = t[2..t.len()].trim() }
+            first = false
+            continue
+        }
+        let at = t.find("](") ?? t.len()
+        if at == t.len() {
+            if t.starts_with("- [") || t.starts_with("* [") { fail Problem { message: "SUMMARY.md:$n: write the page as [Title](file.md)" } }
+            continue
+        }
+        first = false
+        let open = t.find("[") ?? 0
+        // The name of a file can hold brackets of its own.
+        let name_end = t.find_from(".md)", at) ?? t.len()
+        let close = if name_end < t.len() { name_end + 3 } else { t.find_from(")", at) ?? t.len() }
+        let title = t[open + 1..at].clone()
+        let file = std.path.normalize(kozuki.text.decode(t[at + 2..close].clone()))
+        // A page without a file is a draft in mdBook.
+        if at + 2 == close { continue }
+        if !file.ends_with(".md") || file.starts_with("..") { fail Problem { message: "SUMMARY.md:$n: \"$file\" is not a Markdown file of these docs" } }
+        if !seen.insert(file.clone()) { fail Problem { message: "SUMMARY.md:$n: \"$file\" is listed twice" } }
+        out.push(Entry { section: section.clone(), title, file })
+    }
+    if out.is_empty() { fail Problem { message: "SUMMARY.md has no pages. Add one, such as - [Install](install.md)" } }
+    out
+}
+
+test "pages keep their order and section" {
+    let e = entries("# Summary\n\n[Home](index.md)\n\n# Start\n\n- [Install](start/install.md)\n- [Later]()\n")?
+    assert e.len() == 2
+    assert e[0].section == ""
+    assert e[1].section == "Start"
+    assert e[1].file == "start/install.md"
+}
+
+test "a heading after a page starts a section, also without a title above" {
+    let e = entries("[Home](index.md)\n\n# User Guide\n\n- [A](my%20page.md)\n")?
+    assert e[0].section == ""
+    assert e[1].section == "User Guide"
+    assert e[1].file == "my page.md"
+}
+
+test "a link of another form is an error, and a file name can hold brackets" {
+    let e = try entries("- [A][a]\n\n[a]: a.md\n")
+    assert e is .Err(p) && p.message.contains("SUMMARY.md:1")
+    assert entries("- [A](a(v1).md)\n")?[0].file == "a(v1).md"
+}
+
+test "a page that is listed twice is an error" {
+    let e = try entries("[A](a.md)\n[B](a.md)")
+    assert e is .Err(p) && p.message.contains("twice")
+}
