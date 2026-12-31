@@ -204,7 +204,9 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
         if !at.starts_with("..") {
             if file.starts_with("..") { p.outside.push(Link { to: at.clone(), anchor: "", written: dest.clone() }) }
             // The usual address of a file is a page about it, which can't be shown as a picture.
-            let blob = if picture { kozuki.text.swap_end(site.blob, "/blob/HEAD", "/raw/HEAD") } else { site.blob.clone() }
+            let blob = site.blob.clone()
+            let from = blob.rfind("/blob/") ?? blob.len()
+            if picture && from < blob.len() { blob = "${blob[0..from]}/raw/${blob[from + 6..blob.len()]}" }
             let href = "$blob/${kozuki.text.encode(at)}"
             href.push(tail)
             p.away.push((dest.clone(), href.clone()))
@@ -218,7 +220,10 @@ priv fn resolve(mut p: Page, site: Site, dest: str, picture: bool = false) -> st
 /// Puts the drawing `file` in the page. `about` is its description, as HTML.
 priv fn put_drawing(mut p: Page, site: Site, mut o: Inline, file: str, about: str) {
     match kozuki.excalidraw.read(site.drawings.lookup(file) ?? "") {
-        .Err(why) => p.broken.push("${p.entry.file}: $file can't be drawn: $why"),
+        .Err(why) => {
+            p.broken.push("${p.entry.file}: $file can't be drawn: $why")
+            o.html.push(kozuki.text.escape(about))
+        },
         .Ok(read) => {
             let scene = read.clone()
             for i in 0..scene.items.len() {
@@ -445,7 +450,10 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
             settle(mut w, .None)
             match kozuki.formula.html(kozuki.formula.Formula { tex: b.text.clone(), display: true, written: "" }) {
                 .Ok(html) => w.page.html.push(html),
-                .Err(why) => w.page.broken.push("${w.page.entry.file}: a formula can't be read: $why"),
+                .Err(why) => {
+                    w.page.broken.push("${w.page.entry.file}: a formula can't be read: $why")
+                    w.page.html.push(kozuki.code.figure(b, .None))
+                },
             }
             w.page.words.push(" ${b.text} ")
             return
@@ -454,7 +462,10 @@ priv fn put_block(mut w: Writer, site: Site, batch: md.Batch, at: u64, mut inlin
             settle(mut w, .None)
             match kozuki.diagram.figure(b.text) {
                 .Ok(drawing) => w.page.html.push(drawing),
-                .Err(why) => w.page.broken.push("${w.page.entry.file}: a diagram can't be drawn: $why"),
+                .Err(why) => {
+                    w.page.broken.push("${w.page.entry.file}: a diagram can't be drawn: $why")
+                    w.page.html.push(kozuki.code.figure(b, .None))
+                },
             }
             return
         }

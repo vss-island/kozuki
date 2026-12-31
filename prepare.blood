@@ -253,7 +253,10 @@ pub fn draw_formulas(html: str, formulas: Vec<kozuki.formula.Formula>, mut wrong
         if !out.contains(mark) { continue }
         match kozuki.formula.html(formulas[i]) {
             .Ok(h) => out = out.replace(mark, h),
-            .Err(why) => wrong.push("the formula ${formulas[i].written} can't be read: $why"),
+            .Err(why) => {
+                wrong.push("the formula ${formulas[i].written} can't be read: $why")
+                out = out.replace(mark, "<code>${kozuki.text.escape(formulas[i].written)}</code>")
+            },
         }
     }
     out

@@ -170,7 +170,7 @@ test "a change and a mistake both change the state" {
 test "the theme of a project reaches its pages, but its file doesn't" {
     provide { std.sys.Host } {
         let b = build("example")?
-        for a in b.assets { assert a != "theme.blood" }
+        for a in b.assets { assert a.path != "theme.blood" }
         let seen: u64 = 0
         for f in b.files {
             if f.path == "kozuki/kozuki.css" { assert f.text.contains("--ice:#ffe3a0;"); seen += 1 }

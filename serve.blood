@@ -10,8 +10,8 @@ priv fn state(b: Built) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let h = std.hash.Xxh64.new(0)
     for f in b.files { h.update(std.bytes.of_str(f.path)); h.update(std.bytes.of_str(f.text)) }
     for a in b.assets {
-        let s = std.sys.Fs.stat("${b.source}/$a")?
-        h.update(std.bytes.of_str("$a ${s.len} ${s.modified}"))
+        let s = std.sys.Fs.stat(a.from)?
+        h.update(std.bytes.of_str("${a.path} ${s.len} ${s.modified}"))
     }
     "${h.finish()}"
 }
@@ -63,7 +63,7 @@ priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs, std.sys.Env, s
                 return html(200, "${f.text}${watcher(now)}")
             }
             for a in b.assets {
-                if a == name { return Answer { status: 200, kind: kind_of(name), body: std.sys.Fs.read("${b.source}/$a")? } }
+                if a.path == name { return Answer { status: 200, kind: kind_of(name), body: std.sys.Fs.read(a.from)? } }
             }
         }
         html(404, page_of_text("There is no page here", path, now))

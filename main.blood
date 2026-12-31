@@ -61,6 +61,7 @@ pub fn main() -> u8 {
                 return 0
             }
             let b = build(c.dir, c.out)?
+            for n in b.notes { std.sys.Stdio.eprintln(n) }
             if c.verb == "build" {
                 write(b)?
                 std.sys.Stdio.write_out("Wrote ${b.pages} pages to ${b.out}\n")?

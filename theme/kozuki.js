@@ -49,6 +49,13 @@ if (all && navigator.clipboard && window.ClipboardItem) {
   };
 }
 
+/* The list of versions closes like any menu. */
+const versions = $('k-ver');
+if (versions) {
+  document.addEventListener('click', e => { if (!versions.contains(e.target)) versions.open = false });
+  versions.addEventListener('keydown', e => { if (e.key === 'Escape' && versions.open) { versions.open = false; versions.firstChild.focus() } });
+}
+
 /* Which heading is being read. */
 const toc = [...document.querySelectorAll('#k-toc a')];
 if (toc.length) {

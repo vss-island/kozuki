@@ -164,7 +164,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
 
 priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
     let source = if c.repo.is_empty() || p.url == "404.html" { "" }
-        else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/HEAD/${kozuki.text.encode(std.path.normalize(std.path.join(c.folder, "${c.source}/${p.entry.file}")))}\">This page on GitHub</a></p>" }
+        else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/${kozuki.text.encode(c.at)}/${kozuki.text.encode(std.path.normalize(std.path.join(c.folder, "${c.source}/${p.entry.file}")))}\">This page on GitHub</a></p>" }
     fill(kozuki.theme.PAGE, [
         ("NAV", nav(c, pages, p)),
         ("SECTION", kozuki.text.escape(p.entry.section)),
@@ -195,11 +195,16 @@ priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
 priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
     let home = p.url == "index.html"
     let root = if p.url == "404.html" { kozuki.text.escape(c.base) } else { kozuki.text.to_root(p.url) }
+    // All versions share the files of the theme.
+    let shared = if c.edition.is_empty() { root.clone() } else { "../$root" }
     let name = kozuki.text.escape(c.title)
     let title = if home { name.clone() } else { "${kozuki.text.escape(p.entry.title)} · $name" }
     fill(kozuki.theme.SHELL, [
         ("ROOT", root.clone()),
-        ("VERSION", c.version.clone()),
+        ("SHARED", shared.clone()),
+        ("VERSIONS", version_menu(c, p)),
+        ("OLD", version_note(c, p)),
+        ("VERSION", c.stamp.clone()),
         ("TITLE", title),
         ("ABOUT", kozuki.text.escape(about(c, p))),
         ("FOUND", head(c, p)),
@@ -209,7 +214,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
         ("MAIN", main.clone()),
-        ("SCRIPT", if home { "<script src=\"kozuki/stone.js?v=${c.version}\"></script>\n" } else { "" }),
+        ("SCRIPT", if home { "<script src=\"${shared}kozuki/stone.js?v=${c.stamp}\"></script>\n" } else { "" }),
     ])
 }
 
@@ -244,13 +249,20 @@ priv fn find_assets(top: str, dir: str, mut out: Set<str>, mut others: Set<str>)
     }
 }
 
+/// A file that the site takes as it is.
+pub struct Asset {
+    pub path: str
+    pub from: str
+}
+
 /// A site that is ready to be written.
 pub struct Built {
     pub out: str
-    pub source: str
     pub files: Vec<File>
-    pub assets: Vec<str>
+    pub assets: Vec<Asset>
     pub pages: u64
+    /// Mistakes that didn't stop the build.
+    pub notes: Vec<str>
 }
 
 pub fn read_text(path: str, shown: str) -> str needs { std.sys.Fs } fails { Problem } {
@@ -291,23 +303,31 @@ priv fn repository(dir: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.
 
 pub fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
 
-/// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
-/// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
-pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
-    let c = Config.parse(read_text(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
+/// The docs of one version, read but not written.
+priv struct Docs {
+    priv c: Config
+    priv source: str
+    priv pages: Vec<Page>
+    priv assets: Set<str>
+    priv logo: str
+    /// The mistakes on the pages.
+    priv wrong: Vec<str>
+}
+
+/// Reads the docs of the project in `dir`, which is in the repository `top`. Nobody can correct an older version, so what
+/// today's settings name and it doesn't have is left out.
+priv fn read_docs(move c: Config, dir: str, top: str) -> Docs needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
+    let old = !c.edition.is_empty()
     let source = std.path.normalize(std.path.join(dir, c.source))
-    let (top, folder) = repository(dir)?
-    c.folder = folder
-    if !c.theme_file.is_empty() { c.look = kozuki.own.theme(c.theme_file, read_text(std.path.join(dir, c.theme_file), c.theme_file)?)? }
-    let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
-    let (from, target) = (real(source)?, real(out)?)
-    if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
-        fail Problem { message: "The site can't go to \"$out\". It needs a folder of its own, outside of ${c.source}" }
+    let listed = entries(read_text("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
+    let gone: Vec<str> = []
+    let list: Vec<Entry> = []
+    for e in move listed {
+        if old && !std.sys.Fs.exists("$source/${e.file}")? { gone.push("SUMMARY.md: \"${e.file}\" leads to nothing") } else { list.push(e) }
     }
-    let list = entries(read_text("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
     let site = Site {
         files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), signs: Map.new()
-        blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/HEAD" }
+        blob: if c.repo.is_empty() { "" } else { "${c.repo}/blob/${kozuki.text.encode(c.at)}" }
         source: std.path.join(c.folder, c.source)
         vitepress: c.vitepress
         tagline: !c.tagline.is_empty()
@@ -333,10 +353,14 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         let _ = site.files.insert(e.file.clone())
     }
     if !site.pages.contains("index.html") { fail Problem { message: "SUMMARY.md needs an index.md or a README.md, which becomes the home page" } }
+    let actions: Vec<Action> = []
     for a in c.actions {
-        if !site.files.contains(a.page) { fail Problem { message: "kozuki.toml: the button \"${a.label}\" leads to ${a.page}, which isn't in SUMMARY.md" } }
+        if site.files.contains(a.page) { actions.push(a.clone()) }
+        else if !old { fail Problem { message: "kozuki.toml: the button \"${a.label}\" leads to ${a.page}, which isn't in SUMMARY.md" } }
     }
-    if !c.image.is_empty() && !site.assets.contains(c.image) { fail Problem { message: "kozuki.toml: there is no picture ${c.image} in ${c.source}" } }
+    c.actions = actions
+    if !old && !c.image.is_empty() && !site.assets.contains(c.image) { fail Problem { message: "kozuki.toml: there is no picture ${c.image} in ${c.source}" } }
+    if old && !site.assets.contains(c.logo) { c.logo = "" }
     let logo = ""
     if !c.logo.is_empty() {
         if !c.logo.ends_with(".svg") { fail Problem { message: "kozuki.toml: the logo has to be an SVG" } }
@@ -352,7 +376,8 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         page.sign_name = names.lookup(page.entry.file) ?? ""
         pages.push(page)
     }
-    let wrong = broken_links(pages)
+    let wrong = gone
+    for w in broken_links(pages) { wrong.push(w.clone()) }
     let there: Map<str, bool> = Map.new()
     for p in pages {
         for l in p.outside {
@@ -360,38 +385,108 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
             if !(there.lookup(l.to) ?? false) { wrong.push("${p.entry.file}: \"${l.written}\" leads to nothing") }
         }
     }
-    if !wrong.is_empty() { fail Problem { message: std.text.join(wrong, "\n") } }
+    let assets = std.mem.take(mut site.assets)
+    Docs { c, source, pages, assets, logo, wrong }
+}
+
+/// The docs of the older version `v` of the project in `dir`, with the look that `c` has now.
+priv fn older(c: Config, v: Version, top: str) -> Docs needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
+    let (there, commit) = files_at(top, v.at)?
+    let dir = std.path.join(there, c.folder)
+    let o = c.clone()
+    o.edition = "${v.name}/"
+    o.at = ref_of(v.at, commit)
+    // Where its docs were, and how it made the anchors that its links lead to.
+    let file = std.path.join(dir, "kozuki.toml")
+    if std.sys.Fs.exists(file)? && (try Config.parse(read_text(file, "kozuki.toml")?)) is .Ok(was) {
+        o.source = was.source.clone()
+        o.theme_file = was.theme_file.clone()
+        o.vitepress = was.vitepress
+    }
+    if !under(real(std.path.normalize(std.path.join(dir, o.source)))?, real(there)?) { fail Problem { message: "${o.source} is outside of the repository" } }
+    read_docs(move o, dir, there)?
+}
+
+/// The files that only this version has: its pages, their copies as Markdown, and its search.
+priv fn files_of(d: Docs) -> Vec<File> {
+    let out: Vec<File> = [File { path: "search.json", text: search_index(d.c, d.pages) }]
+    // A project can have an `llms.txt` or a sitemap of its own.
+    for f in found_files(d.c, d.pages) { if !d.assets.contains(f.path) { out.push(f.clone()) } }
+    for i in 0..d.pages.len() { out.push(File { path: d.pages[i].url.clone(), text: document(d.c, d.pages, i, d.logo) }) }
+    out
+}
+
+/// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
+/// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
+pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
+    let c = Config.parse(read_text(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
+    let (top, folder) = repository(dir)?
+    c.folder = folder
+    if !c.theme_file.is_empty() { c.look = kozuki.own.theme(c.theme_file, read_text(std.path.join(dir, c.theme_file), c.theme_file)?)? }
+    let out = std.path.normalize(if to.is_empty() { std.path.join(dir, c.out) } else { to.clone() })
+    let (from, target) = (real(std.path.normalize(std.path.join(dir, c.source)))?, real(out)?)
+    if target == real(std.path.normalize(dir))? || under(target, from) || under(from, target) {
+        fail Problem { message: "The site can't go to \"$out\". It needs a folder of its own, outside of ${c.source}" }
+    }
     let css = "${kozuki.theme.CSS}${kozuki.shades.css(c.look)}${c.look.css}"
     let stone = "const look=${std.json.encode(Picture.of(c.look))};\n${kozuki.theme.STONE}"
     // Different after every change to the theme. Browsers keep files for a while, and an address with another version
     // makes them get the new ones.
-    c.version = "${std.hash.xxh64(std.bytes.of_str("$css${kozuki.theme.JS}$stone"), 1)}"
+    c.stamp = "${std.hash.xxh64(std.bytes.of_str("$css${kozuki.theme.JS}$stone"), 1)}"
+    let newest = read_docs(c.clone(), dir, top)?
+    if !newest.wrong.is_empty() { fail Problem { message: std.text.join(newest.wrong, "\n") } }
+    let notes: Vec<str> = []
+    let all: Vec<Docs> = [newest]
+    for v in c.versions {
+        let d = try { older(c, v, top)? } catch { Problem { message } => fail Problem { message: "Version ${v.name}: $message" }, _ => ? }
+        if !d.wrong.is_empty() { notes.push("Version ${v.name} has mistakes, which stay as they are:\n${std.text.join(d.wrong, "\n")}\n") }
+        all.push(d)
+    }
+    let editions: Vec<Edition> = []
+    for d in all {
+        let pages: Set<str> = Set.new()
+        for p in d.pages { let _ = pages.insert(p.url.clone()) }
+        let name = if d.c.edition.is_empty() { c.version.clone() } else { d.c.edition[0..d.c.edition.len() - 1].clone() }
+        editions.push(Edition { name, folder: d.c.edition.clone(), pages })
+    }
+    for i in 0..all.len() { all[i].c.editions = editions.clone() }
     let files: Vec<File> = [
         File { path: "kozuki/kozuki.css", text: css }
         File { path: "kozuki/kozuki.js", text: kozuki.theme.JS }
         File { path: "kozuki/stone.js", text: stone }
         File { path: "kozuki/license.txt", text: kozuki.theme.LICENSE }
-        File { path: "search.json", text: search_index(c, pages) }
     ]
     let drawn = false
-    for p in pages { if p.html.contains("class=\"drawing\"") || p.intro.contains("class=\"drawing\"") || p.lead.contains("class=\"drawing\"") { drawn = true } }
+    for d in all { for p in d.pages { if !p.drawn.is_empty() { drawn = true } } }
     if drawn { files.push(File { path: "kozuki/excalifont.woff2", text: kozuki.theme.HAND }) }
-    // A project can have an `llms.txt` or a sitemap of its own.
-    for f in found_files(c, pages) { if !site.assets.contains(f.path) { files.push(f.clone()) } }
-    for i in 0..pages.len() { files.push(File { path: pages[i].url.clone(), text: document(c, pages, i, logo) }) }
-    if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(c, pages, logo) }) }
+    for f in files_of(all[0]) { files.push(f.clone()) }
+    if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(all[0].c, all[0].pages, all[0].logo) }) }
     for given in c.redirects {
         let r = Redirect { from: std.path.normalize(given.from), page: given.page.clone() }
-        if !site.files.contains(r.page) { fail Problem { message: "kozuki.toml: the redirect of ${r.from} leads to ${r.page}, which isn't in SUMMARY.md" } }
+        if !editions[0].pages.contains(url_of(r.page)) { fail Problem { message: "kozuki.toml: the redirect of ${r.from} leads to ${r.page}, which isn't in SUMMARY.md" } }
         if !r.from.ends_with(".html") || r.from.starts_with("/") || r.from.contains("..") { fail Problem { message: "kozuki.toml: the redirect of ${r.from} has to be an address such as old/page.html" } }
         for f in files { if f.path == r.from { fail Problem { message: "kozuki.toml: ${r.from} is a page, so it can't be a redirect" } } }
         let href = kozuki.text.escape(kozuki.text.link_between(r.from, url_of(r.page)))
         files.push(File { path: r.from.clone(), text: "<!DOCTYPE html>\n<meta charset=\"utf-8\">\n<title>This page has moved</title>\n<link rel=\"canonical\" href=\"$href\">\n<meta http-equiv=\"refresh\" content=\"0; url=$href\">\n<a href=\"$href\">This page has moved</a>\n<script>location.replace(document.querySelector('a').href + location.hash)</script>\n" })
     }
+    let assets: Vec<Asset> = []
+    for a in all[0].assets.items_view().to_vec() { assets.push(Asset { path: a.clone(), from: "${all[0].source}/$a" }) }
     for f in files {
-        if site.assets.contains(f.path) { fail Problem { message: "${c.source}/${f.path} has the name of a file that Kozuki writes. Rename it or delete it" } }
+        if all[0].assets.contains(f.path) { fail Problem { message: "${c.source}/${f.path} has the name of a file that Kozuki writes. Rename it or delete it" } }
+        for v in c.versions { if f.path == v.name || f.path.starts_with("${v.name}/") { fail Problem { message: "kozuki.toml: version ${v.name} would go to the same folder as ${f.path}. Give it another name" } } }
     }
-    Built { out, source, files, assets: site.assets.items_view().to_vec(), pages: pages.len() }
+    for a in assets {
+        for v in c.versions { if a.path == v.name || a.path.starts_with("${v.name}/") { fail Problem { message: "kozuki.toml: version ${v.name} would go to the same folder as ${a.path}. Give it another name" } } }
+    }
+    let count: u64 = 0
+    for d in all {
+        count += d.pages.len()
+        if d.c.edition.is_empty() { continue }
+        let there: Set<str> = Set.new()
+        for f in files_of(d) { let _ = there.insert(f.path.clone()); files.push(File { path: "${d.c.edition}${f.path}", text: f.text.clone() }) }
+        for a in d.assets.items_view().to_vec() { if !there.contains(a) { assets.push(Asset { path: "${d.c.edition}$a", from: "${d.source}/$a" }) } }
+    }
+    Built { out, files, assets, pages: count, notes }
 }
 
 /// Writes a site. Files that are there from an earlier build and no longer belong to it are left alone.
@@ -399,9 +494,9 @@ pub fn write(b: Built) needs { std.sys.Fs } fails { std.sys.IoError } {
     let made: Set<str> = Set.new()
     for f in b.files { make_folder(b.out, f.path, mut made)?; std.sys.Fs.write("${b.out}/${f.path}", f.bytes())? }
     for a in b.assets {
-        make_folder(b.out, a, mut made)?
-        let bytes = std.sys.Fs.read("${b.source}/$a")?
-        std.sys.Fs.write("${b.out}/$a", bytes)?
+        make_folder(b.out, a.path, mut made)?
+        let bytes = std.sys.Fs.read(a.from)?
+        std.sys.Fs.write("${b.out}/${a.path}", bytes)?
     }
 }
 

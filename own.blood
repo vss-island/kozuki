@@ -37,10 +37,10 @@ priv fn package(text: str) -> Vec<(str, str)> {
 }
 
 /// Where files that can be made again go.
-priv fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
+pub fn cache() -> str needs { std.sys.Env } fails { kozuki.Problem } {
     if std.sys.Env.var("XDG_CACHE_HOME") is .Some(c) && !c.is_empty() { return "$c/kozuki" }
     if std.sys.Env.var("HOME") is .Some(h) && !h.is_empty() { return "$h/.cache/kozuki" }
-    fail kozuki.Problem { message: "Kozuki needs a folder for the theme. Set HOME or XDG_CACHE_HOME" }
+    fail kozuki.Problem { message: "Kozuki needs a folder for files that it makes. Set HOME or XDG_CACHE_HOME" }
 }
 
 priv fn run(program: str, folder: str, limit: u64) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
@@ -80,7 +80,7 @@ priv fn tidy(all: str, folder: str) needs { std.sys.Fs } fails { std.sys.IoError
 
 /// What a theme made the compiler or the program say, for the log of a build. GitHub takes some lines of a log as
 /// commands, and those of a stranger shouldn't be.
-priv fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
+pub fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
 
 priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
     let files = package(text)

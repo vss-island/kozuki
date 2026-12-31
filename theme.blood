@@ -9,19 +9,19 @@ pub const SHELL: str = r####"<!DOCTYPE html>
 {{FOUND}}{{ICON}}<script>try{if(localStorage.kozuki)document.documentElement.dataset.theme=localStorage.kozuki}catch{}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
-{{MATH}}<link rel="stylesheet" href="{{ROOT}}kozuki/kozuki.css?v={{VERSION}}">
+{{MATH}}<link rel="stylesheet" href="{{SHARED}}kozuki/kozuki.css?v={{VERSION}}">
 <script type="speculationrules">{"prefetch":[{"where":{"selector_matches":"a[href$='.html'],a[href*='.html#']"},"eagerness":"moderate"}]}</script>
 </head><body>
 <a class="skip" href="#k-main">Skip to content</a>
 <header id="k-top">
 <button id="k-menu" type="button" aria-label="Pages" aria-expanded="false" aria-controls="k-nav"><svg class="i"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
 <a class="brand" href="{{ROOT}}index.html">{{LOGO}}{{NAME}}</a>
-<button id="k-find" type="button" aria-label="Search the docs"><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><span>Search</span><kbd>/</kbd></button>
+{{VERSIONS}}<button id="k-find" type="button" aria-label="Search the docs"><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><span>Search</span><kbd>/</kbd></button>
 <button id="k-mode" type="button" aria-label="Switch between light and dark"><svg class="i"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg></button>
 {{REPO}}</header>
-{{MAIN}}
+{{OLD}}{{MAIN}}
 <dialog id="k-dlg" aria-label="Search the docs"><label><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><input id="k-q" type="search" placeholder="Search all pages" autocomplete="off" aria-controls="k-hits" aria-label="Search all pages"></label><div id="k-hits"></div></dialog>
-<script src="{{ROOT}}kozuki/kozuki.js?v={{VERSION}}"></script>
+<script src="{{SHARED}}kozuki/kozuki.js?v={{VERSION}}"></script>
 {{SCRIPT}}</body></html>
 "####
 
@@ -65,6 +65,13 @@ h1,h2,h3{font-family:var(--disp);line-height:1.08;text-wrap:balance;font-stretch
 #k-find{background:#ffffff14!important;min-width:min(280px,34vw)!important;justify-content:flex-start!important}
 #k-find kbd{margin-left:auto;font:500 13px var(--mono);opacity:.75}
 #k-menu{display:none!important}
+#k-ver{position:relative;margin-right:auto;font-size:15px}#k-top:has(#k-ver) .brand{margin-right:8px}
+span#k-ver,#k-ver summary{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:9px;background:#ffffff14;white-space:nowrap}
+#k-ver summary{cursor:pointer;list-style:none}#k-ver summary::-webkit-details-marker{display:none}#k-ver summary:hover{background:#ffffff28}
+#k-ver summary:before{display:none}#k-ver .i{width:14px;height:14px}#k-ver[open] .i{transform:rotate(180deg)}
+#k-ver nav{position:absolute;left:0;top:calc(100% + 8px);min-width:170px;max-height:calc(100dvh - 90px);overflow:auto;padding:8px;border-radius:12px;background:var(--bg);box-shadow:0 0 0 1px var(--line),0 12px 40px #0000004d}
+#k-ver a{display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:44px;padding:0 12px;border-radius:8px;color:var(--ink);text-decoration:none}#k-ver a:hover{background:var(--panel)}#k-ver a[aria-current]{font-weight:700}#k-ver small{color:var(--soft);font-weight:400}
+#k-old{margin:0;padding:12px max(20px,2.4vw);background:var(--panel);border-bottom:1px solid var(--line);text-align:center}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* home */
@@ -317,6 +324,13 @@ if (all && navigator.clipboard && window.ClipboardItem) {
     const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
     navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
   };
+}
+
+/* The list of versions closes like any menu. */
+const versions = $('k-ver');
+if (versions) {
+  document.addEventListener('click', e => { if (!versions.contains(e.target)) versions.open = false });
+  versions.addEventListener('keydown', e => { if (e.key === 'Escape' && versions.open) { versions.open = false; versions.firstChild.focus() } });
 }
 
 /* Which heading is being read. */

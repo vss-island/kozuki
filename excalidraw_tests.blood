@@ -2,7 +2,7 @@ namespace kozuki
 
 priv const BOX: str = r##"{"id":"b","type":"rectangle","x":10,"y":20,"width":200,"height":100,"seed":5,"backgroundColor":"#a5d8ff","fillStyle":"solid"}"##
 
-priv fn scene(elements: str) -> str { "{\"type\":\"excalidraw\",\"elements\":[$elements],\"appState\":{\"viewBackgroundColor\":\"#ffffff\"},\"files\":{}}" }
+pub fn scene(elements: str) -> str { "{\"type\":\"excalidraw\",\"elements\":[$elements],\"appState\":{\"viewBackgroundColor\":\"#ffffff\"},\"files\":{}}" }
 
 /// The page `start/a.md` with `text`, on a site that has the drawing `elements`.
 priv fn drawn_on(elements: str, text: str) -> Page {

@@ -19,6 +19,22 @@ pub struct Redirect {
     pub page: str
 }
 
+/// An older version of the docs.
+pub struct Version {
+    pub name: str
+    /// The tag, branch or commit with its files.
+    pub at: str
+}
+
+/// A version that the site has, for links to it.
+pub struct Edition {
+    pub name: str
+    /// Where it is in the site, such as `1.0/`. The newest one is at the top, so it has no folder.
+    pub folder: str
+    /// The addresses of its pages, counted from that folder.
+    pub pages: Set<str>
+}
+
 /// The symbols that the picture of the home page can show. The first one is the default.
 pub const SYMBOLS: [str; 7] = ["stone", "tree", "tortoise", "apple", "neuron", "chisel", "giants"]
 
@@ -35,7 +51,7 @@ pub struct Config {
     /// The folder of `kozuki.toml`, counted from the top of the repository, or empty. It isn't a setting.
     pub folder: str
     /// What the addresses of the theme's files end with. It isn't a setting either.
-    pub version: str
+    pub stamp: str
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
@@ -53,6 +69,15 @@ pub struct Config {
     /// Whether anchors are made the way VitePress makes them.
     pub vitepress: bool
     pub redirects: Vec<Redirect>
+    /// The name of the version that the docs are about, or empty.
+    pub version: str
+    pub versions: Vec<Version>
+    /// The version that is being made, as the folder it goes to. It isn't a setting, and neither are the next two.
+    pub edition: str
+    /// What Git calls that version, for links to the repository.
+    pub at: str
+    /// All versions, with the newest one first.
+    pub editions: Vec<Edition>
 }
 
 /// The value of a setting that has to be one of `known`, whose first one is the default.
@@ -98,11 +123,12 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
     }
     if doc is .Table(entries) {
         for e in entries {
-            let known = ["title", "tagline", "repo", "source", "out", "logo", "symbol", "theme", "base", "address", "image", "anchors", "action", "redirect"]
+            let known = ["title", "tagline", "repo", "source", "out", "logo", "symbol", "theme", "base", "address", "image", "anchors", "version", "action", "redirect", "versions"]
             let ok = false
             for k in known { if k == e.key { ok = true } }
             if e.key == "action" { if doc.get_array(e.key) is .None { fail Problem { message: "kozuki.toml: write a button as [[action]], with two brackets" } } }
             else if e.key == "redirect" { if !(e.value is .Table { .. }) { fail Problem { message: "kozuki.toml: write old addresses under [redirect]" } } }
+            else if e.key == "versions" { if !(e.value is .Table { .. }) { fail Problem { message: "kozuki.toml: write older versions under [versions]" } } }
             else if ok && doc.get_str(e.key) is .None { fail Problem { message: "kozuki.toml: ${e.key} has to be a text in quotes" } }
             if !ok { fail Problem { message: "kozuki.toml: there is no setting called \"${e.key}\"" } }
         }
@@ -140,13 +166,24 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
             else { fail Problem { message: "kozuki.toml: the redirect of ${e.key} needs a page in quotes" } }
         }
     }
+    let version = doc.get_str("version") ?? ""
+    let versions: Vec<Version> = []
+    if doc.get("versions") is .Some(.Table(entries)) {
+        for e in entries {
+            let .Str { v } = e.value else { fail Problem { message: "kozuki.toml: write a version as \"1.0\" = \"v1.0\", with its name and its tag or branch in quotes" } }
+            if !is_version_name(e.key) || e.key == "kozuki" { fail Problem { message: "kozuki.toml: \"${e.key}\" can't be the name of a version. Use letters, digits, dots and dashes, as it becomes a folder" } }
+            if e.key == version { fail Problem { message: "kozuki.toml: $version is the version of the docs here, so leave it out of [versions]" } }
+            versions.push(Version { name: e.key.clone(), at: v.clone() })
+        }
+        if version.is_empty() { fail Problem { message: "kozuki.toml: [versions] needs a name for the docs as they are now too, such as version = \"2.0\"" } }
+    }
     Config {
         title
         tagline: doc.get_str("tagline") ?? ""
         repo: doc.get_str("repo") ?? ""
         source: doc.get_str("source") ?? "docs"
         folder: ""
-        version: ""
+        stamp: ""
         out: doc.get_str("out") ?? "site"
         logo: doc.get_str("logo") ?? ""
         look: theme_named(theme).showing(symbol_named(symbol))
@@ -157,6 +194,11 @@ pub fn Config.parse(text: str) -> Config fails { Problem } {
         image
         vitepress: anchors == "vitepress"
         redirects
+        version
+        versions
+        edition: ""
+        at: "HEAD"
+        editions: []
     }
 }
 
@@ -202,6 +244,19 @@ test "an address is whole, and gives the base" {
     }
     let e = try Config.parse("title = 'O'\nimage = 'a.png'")
     assert e is .Err(p) && p.message.contains("image needs an address")
+}
+
+test "versions need names that can be folders" {
+    let c = Config.parse("title = 'O'\nversion = '2.0'\n[versions]\n'1.0' = 'v1.0'\nold = 'main'")?
+    assert c.version == "2.0" && c.versions.len() == 2 && c.versions[0].name == "1.0" && c.versions[0].at == "v1.0"
+    for (bad, why) in [
+        ("[versions]\n'1.0' = 'v1.0'", "needs a name"), ("version = '1.0'\n[versions]\n'1.0' = 'v1.0'", "leave it out")
+        ("version = '2'\n[versions]\n1.0 = 'v1.0'", "in quotes"), ("version = '2'\n[versions]\n'a/b' = 'v1.0'", "can't be the name")
+        ("versions = '1'", "under [versions]")
+    ] {
+        let e = try Config.parse("title = 'O'\n$bad")
+        assert e is .Err(p) && p.message.contains(why)
+    }
 }
 
 test "a misspelled setting is an error" {
