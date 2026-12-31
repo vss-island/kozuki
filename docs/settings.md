@@ -29,7 +29,7 @@ motion, it stands still.
 | `"apple"` | An apple of metal ribs around a glowing core |
 | `"neuron"` | A neuron that sends signals to the nodes around it |
 | `"chisel"` | A hammer and a chisel that carve signs into a stone |
-| `"owl"` | An owl that spreads its wings |
+| `"giants"` | A king of the giants, who leads a group of slightly shorter giants |
 
 The symbol also decides what the signs of the pages look like: with `"tree"`, every page has a small tree of its own.
 
