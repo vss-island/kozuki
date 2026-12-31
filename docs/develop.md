@@ -26,6 +26,7 @@ blood test
 | --- | --- |
 | [`main.blood`](../main.blood) | The command line |
 | [`config.blood`](../config.blood) | Reads `kozuki.toml` |
+| [`serve.blood`](../serve.blood) | Shows the site while someone writes |
 | [`summary.blood`](../summary.blood) | Reads `SUMMARY.md` |
 | [`prepare.blood`](../prepare.blood) | Footnotes, boxes and tabs |
 | [`page.blood`](../page.blood) | Turns a page into HTML |

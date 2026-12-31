@@ -5,6 +5,7 @@ Turns a folder of Markdown into a documentation website, like this one. The Kozu
 ```sh
 kozuki check      # looks for broken links and other mistakes
 kozuki build      # writes the site
+kozuki serve      # shows it while you write
 ```
 
 ## What you get
@@ -29,6 +30,5 @@ kozuki build      # writes the site
 
 ## Not here yet
 
-- A server that shows changes while you write
-- Colours that a project chooses itself
+- Colours of your own, beyond the themes
 - Fonts that are part of the site: they come from Google Fonts

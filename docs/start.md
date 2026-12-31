@@ -1,21 +1,22 @@
 # Build your first site
 
-## Build Kozuki
+## Install Kozuki
 
 You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.28 and Clang 16 or newer.
 
 ```sh
 git clone https://github.com/vss-island/kozuki && cd kozuki
-blood build -o kozuki
-./kozuki build example      # writes example/site
+mkdir -p ~/.local/bin
+blood build -o ~/.local/bin/kozuki
 ```
 
-Open `example/site/index.html` in a browser to see the result. Search needs a web server, because browsers don't let a
-page opened from disk read other files:
+`~/.local/bin` has to be in your `PATH`. Then look at the example:
 
 ```sh
-python3 -m http.server --directory example/site
+kozuki serve example
 ```
+
+Open `http://localhost:3000` in a browser. When you save a change to the example, the page shows it.
 
 To only publish a site from GitHub, you don't need Kozuki on your computer. [The action](publish.md) builds it for you.
 

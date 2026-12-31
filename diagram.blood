@@ -32,7 +32,9 @@ pub fn figure(source: str) -> Result<str, str> {
     try {
         let svg = mermaid.render_svg_bare(source, style())?
         for (shade, name) in SHADES { svg = svg.replace("\"$shade\"", "\"var(--$name)\"") }
-        .Ok("<figure class=\"diagram\" tabindex=\"0\">$svg</figure>\n")
+        let from = (svg.find("width=\"") ?? 0) + 7
+        let width = svg[from..svg.find_from("\"", from) ?? from].clone()
+        .Ok("<figure class=\"diagram\" tabindex=\"0\" style=\"--w:$width\">$svg</figure>\n")
     } catch {
         mermaid.Error.Empty => .Err("it is empty"),
         mermaid.Error.UnsupportedDiagram { header, .. } => .Err("there is no support for \"$header\""),
@@ -42,6 +44,6 @@ pub fn figure(source: str) -> Result<str, str> {
 }
 
 test "a flowchart is drawn, and a mistake is reported" {
-    assert figure("flowchart TB\n  A[One] --> B[Two]\n") is .Ok(f) && f.contains("<svg") && f.contains("One") && f.contains("var(--edge)") && !f.contains("#43101a")
+    assert figure("flowchart TB\n  A[One] --> B[Two]\n") is .Ok(f) && f.contains("<svg") && !f.contains("--w:\"") && f.contains("One") && f.contains("var(--edge)") && !f.contains("#43101a")
     assert figure("nonsense\n") is .Err(_)
 }

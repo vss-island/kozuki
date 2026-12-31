@@ -333,7 +333,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs } fails { Probl
         if !r.from.ends_with(".html") || r.from.starts_with("/") || r.from.contains("..") { fail Problem { message: "kozuki.toml: the redirect of ${r.from} has to be an address such as old/page.html" } }
         for f in files { if f.path == r.from { fail Problem { message: "kozuki.toml: ${r.from} is a page, so it can't be a redirect" } } }
         let href = kozuki.text.escape(kozuki.text.link_between(r.from, url_of(r.page)))
-        files.push(File { path: r.from.clone(), text: "<!DOCTYPE html>\n<meta charset=\"utf-8\">\n<title>This page has moved</title>\n<link rel=\"canonical\" href=\"$href\">\n<meta http-equiv=\"refresh\" content=\"0; url=$href\">\n<a href=\"$href\">This page has moved</a>\n" })
+        files.push(File { path: r.from.clone(), text: "<!DOCTYPE html>\n<meta charset=\"utf-8\">\n<title>This page has moved</title>\n<link rel=\"canonical\" href=\"$href\">\n<meta http-equiv=\"refresh\" content=\"0; url=$href\">\n<a href=\"$href\">This page has moved</a>\n<script>location.replace(document.querySelector('a').href + location.hash)</script>\n" })
     }
     for f in files {
         if site.assets.contains(f.path) { fail Problem { message: "${c.source}/${f.path} has the name of a file that Kozuki writes. Rename it or delete it" } }

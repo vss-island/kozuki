@@ -97,7 +97,7 @@ pre code{font-size:14px;overflow-wrap:normal}
 .err{color:var(--err);font-weight:600}.res .err{color:var(--bad)}
 .code i{font-style:normal}.k{color:var(--key);font-weight:500}.s,.add{color:var(--ice)}.del{color:var(--err)}.n{color:var(--num)}.c{color:var(--com)}.f,.t{color:var(--pale)}
 .diagram{margin:28px 0;padding:20px;background:var(--code);border-radius:14px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--bar) transparent}
-.diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:min(620px,100%)}
+.diagram>svg{display:block;margin:auto;max-width:100%;height:auto;min-width:max(min(620px,100%),calc(var(--w)*.8px))}
 @media(max-width:700px){.diagram>svg{max-width:none;min-width:620px}}
 .tabs>[role=tablist]{display:flex;overflow-x:auto;gap:4px;margin-top:24px;scrollbar-width:thin}
 .tab{border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px 12px 0 0;color:var(--soft);white-space:nowrap;font-size:15px}
