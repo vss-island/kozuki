@@ -47,6 +47,7 @@ pub const CSS: str = r####":root{color-scheme:light dark;--bg:light-dark(#fff,#1
 :root[data-palette=ember]{--bg:light-dark(#fff,#150300);--ink:light-dark(#210600,#fceade);--soft:light-dark(#734634,#cd9d87);--line:light-dark(#eed5ca,#421400);--panel:light-dark(#fef2ec,#210600);--link:light-dark(#9b4a01,#f69658);--red:#a64f00;--deep:#270700;--hot:#e27611;--dusk:#3f1500;--code:#230500;--pale:#fce5d7;--dim:#dfad93;--bar:#823600;--num:#f8cca0;--com:#bc886f;--pit:#130100;--on:#1b0501;--key:#f69658;--edge:#421400;--rose:#fceade;--night:#210600}
 :root[data-palette=lagoon]{--bg:light-dark(#fff,#000909);--ink:light-dark(#001112,#d9f1f5);--soft:light-dark(#0e5a5b,#73b2b5);--line:light-dark(#c1e0e0,#002729);--panel:light-dark(#e9f7f8,#001112);--link:light-dark(#046b74,#15bfce);--red:#00737c;--deep:#001516;--ice:#ffeeb0;--hot:#09a2b2;--dusk:#002729;--code:#001212;--pale:#d1eff3;--dim:#7fc3c7;--bar:#03565a;--num:#99def5;--com:#559fa3;--pit:#000807;--on:#000e0e;--key:#15bfce;--edge:#002729;--rose:#d9f1f5;--night:#001112}
 :root[data-palette=cobalt]{--bg:light-dark(#fff,#000717);--ink:light-dark(#000e25,#e5edff);--soft:light-dark(#365376,#8fa9d1);--line:light-dark(#ccdbf0,#052248);--panel:light-dark(#eef5ff,#010e25);--link:light-dark(#2155d9,#85adff);--red:#245ce4;--deep:#00112e;--hot:#648efc;--dusk:#011f52;--code:#000e28;--pale:#e0e9ff;--dim:#9eb9e4;--bar:#1c4b94;--num:#cbd2ff;--com:#7895c2;--pit:#000615;--on:#010b1d;--key:#85adff;--edge:#052248;--rose:#e5edff;--night:#000e25}
+:root[data-palette=obsidian]{--bg:light-dark(#fff,#060709);--ink:light-dark(#0d0e11,#ecedef);--soft:light-dark(#4f5156,#a5a8ad);--line:light-dark(#d9dadd,#202328);--panel:light-dark(#f4f4f5,#0d0e11);--link:light-dark(#5c6071,#aaadba);--red:#626778;--deep:#101215;--ice:#ffe3a0;--hot:#8f92a4;--dusk:#202228;--code:#0d0f12;--pale:#e8e9ec;--dim:#b5b7bd;--bar:#494d57;--num:#d4d3db;--com:#91949a;--pit:#050607;--on:#0a0b0e;--key:#aaadba;--edge:#202328;--rose:#ecedef;--night:#0d0e11}
 :root[data-palette=orchid]{--bg:light-dark(#fff,#0b0416);--ink:light-dark(#150822,#f5e9fa);--soft:light-dark(#5a4972,#b4a0cb);--line:light-dark(#e0d6ed,#2e1843);--panel:light-dark(#f7f2fd,#150822);--link:light-dark(#8f32bd,#d097f2);--red:#9738c7;--deep:#1a092a;--hot:#c76cf0;--dusk:#321249;--code:#160724;--pale:#f2e5fa;--dim:#c6aedc;--bar:#643988;--num:#f3c6f2;--com:#a28aba;--pit:#090314;--on:#10071c;--key:#d097f2;--edge:#2e1843;--rose:#f5e9fa;--night:#150822}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -110,7 +111,7 @@ footer a{color:var(--ice)}footer span{margin-right:auto}
 #k-cap{background:linear-gradient(100deg,var(--dusk),var(--red) 62%,var(--hot));color:#fff;min-height:270px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:36px clamp(20px,4.5vw,72px);overflow:hidden;position:relative}
 #k-cap p{margin:0 0 10px;font-size:16px}
 #k-cap h1{font-size:clamp(34px,4.5vw,64px);margin:0;letter-spacing:-.02em;outline:0;font-weight:800}
-.glyph{fill:none;stroke:var(--ice);stroke-width:5;stroke-linecap:square}
+.glyph{fill:none;stroke:var(--ice);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #k-cap .glyph{width:200px;height:200px;flex:none;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--ice) 53%,transparent))}
 #k-cap .glyph path{stroke-dasharray:1;stroke-dashoffset:0;animation:carve .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--d)*70ms)}
 @keyframes carve{from{stroke-dashoffset:1}}
@@ -302,7 +303,7 @@ document.querySelectorAll('.tabs').forEach((box, i) => {
 let index, wait, at = 0;
 const dlg = $('k-dlg'), q = $('k-q'), hits = $('k-hits');
 const load = () => wait ??= fetch(base + 'search.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json() }).then(d => { index = d }).catch(e => { wait = null; throw e });
-const glyph = s => '<svg class="glyph" viewBox="0 0 104 104" aria-hidden="true">' + [...s].map((n, i) => `<path transform="translate(${4 + i % 3 * 34} ${4 + (i / 3 | 0) * 34})" d="${index.parts[n]}"/>`).join('') + '</svg>';
+const glyph = s => '<svg class="glyph" viewBox="0 0 104 104" aria-hidden="true">' + s.split('|').map(d => `<path d="${d}"/>`).join('') + '</svg>';
 const draw = () => {
   const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const found = !words.length ? index.pages.slice(0, 6).map(p => ({ p })) : index.pages.map(p => {
@@ -467,6 +468,36 @@ float l=link(q,b,.035,u);if(l<best){best=l;bu=u;bk=float(i);}}
 if(best>.12){return G*.77*(.6+.8*snap);}
 float f=fire(bu,bk);return mix(k,G*(.8+1.6*f),clamp(.18+bu*.3+f+snap*.6,0.,1.));}`,
 
+/* Kozuki: a hammer and a chisel carve one sign after another into a standing stone, until all of them shine. */
+chisel:`
+const vec3 HB=vec3(.86,1.3,.26);
+float ST,HIT,DONE,AWAY,GONE,PAST;vec3 TIP,TA,TB,TC;
+vec3 at(){return vec3(.3,.36+sin(T*.6)*.05,0);}
+float reach(){return 15.;}
+vec3 cell(float i){return vec3((mod(i,3.)-1.)*.5,.86-floor(i/3.)*.57,-HB.z);}
+void pre(){float c=mod(T,11.);ST=min(c*1.45,12.);HIT=ST<12.?fract(ST):0.;PAST=ST<1.?9.:ST<12.?HIT:c*1.45-12.;GONE=smoothstep(9.9,10.8,c);DONE=smoothstep(8.3,8.8,c)*(1.-smoothstep(9.9,10.9,c));
+float i=floor(ST);TIP=mix(cell(max(i-1.,0.)),cell(min(i,11.)),i<1.?1.:smoothstep(.2,.5,HIT));TIP=mix(TIP,cell(0.),smoothstep(9.2,10.2,c));
+AWAY=smoothstep(8.45,9.2,c)*(1.-smoothstep(10.2,11.,c));TA=normalize(vec3(.1,.42,-1.));TB=normalize(cross(vec3(1,0,0),TA));TC=cross(TA,TB);TIP+=TA*(AWAY*.6+.06*smoothstep(.15,.25,HIT)*(1.-smoothstep(.45,.55,HIT))-.03*(1.-smoothstep(.0,.2,PAST)));}
+vec3 turn(vec3 p){p/=1.24;p.xz*=rot(.66+sin(T*.2)*.12+M.x*.25);p.yz*=rot(M.y*.1);return p;}
+float box(vec3 q,vec3 b,float r){q=abs(q)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+vec3 tool(vec3 p){p=(p-TIP)/1.2;return vec3(dot(p,TA),dot(p,TB),dot(p,TC));}
+float iron(vec3 t){float w=mix(.02,.085,smoothstep(0.,.32,t.x));vec2 q=abs(t.yz);q.x-=0.;float o=max(max(q.x-w,q.y-.085),(q.x+q.y)*.7071-max(w,.06)*1.18);return max(o,abs(t.x-.44)-.44)*.8-.008;}
+vec3 maul(vec3 t){float l=HIT<.7?smoothstep(.14,.7,HIT):1.-sq((HIT-.7)/.3);t-=vec3(1.128,-1.15,0);t.xy*=rot(.7*l+.3*AWAY);t.y-=1.15;return t;}
+float hammer(vec3 h){float s=box(h,vec3(.24,.17,.17),.035);float y=h.y+.62;return min(s,max(length(h.xz)-.052-.018*smoothstep(-.3,-.6,y),abs(y)-.62));}
+float chips(vec3 p){float d=9.;if(PAST>.6)return d;vec3 o=cell(floor(ST)-1.);for(int i=0;i<5;i++){float k=float(i);vec3 v=vec3(sin(k*2.4+floor(ST))*1.1,1.3+sin(k*4.1)*.7,-1.3-.5*cos(k*3.));vec3 q=p-o-v*PAST-vec3(0,-3.2*PAST*PAST,0);q.xy*=rot(PAST*9.+k);q.yz*=rot(PAST*7.);d=min(d,box(q,vec3(.045*(1.-PAST)),.004));}return d;}
+float slab(vec3 p){p.x+=.03*sin(p.y*2.3);float r=box(p,HB,.05);float cut=dot(p-vec3(.72,1.2,0),vec3(.62,.78,0));return max(r,cut);}
+float map(vec3 p){p=turn(p);float s=slab(p);vec3 t=tool(p);float b=length(t-vec3(.8,-.2,0))-1.6;if(b>.3)return min(s,b)*1.24;return min(min(s,min(iron(t),hammer(maul(t))*.9)),chips(p))*1.24;}
+vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p),c=tool(q),h=maul(c);vec3 k=rock(p,d,n,h1(floor(q*60.)));float a=slab(q),b=iron(c),m=hammer(h)*.9,f=chips(q),g=9.,gl=.8;
+if(f<min(a,min(b,m)))return G*1.6;
+if(a<min(b,m)){if(q.z<-HB.z+.03){vec2 u=vec2(q.x/.5,(.86-q.y)/.57),z=clamp(floor(u+.5),vec2(-1,0),vec2(1,3));float i=z.y*3.+z.x+1.;float age=mod(T,11.)*1.45-i-1.;if(age>=0.){vec2 e=(u-z)*vec2(1.12,-1.27)*1.02;g=one(e,vec3(z,1.),vec3(6.,z.y*2.+3.,4.)-N)*1.3+.004;
+g+=max(max(abs(e.x),abs(e.y))-.46,0.)*1.3+.3*GONE;gl=mix(.75+2.2*exp(-age*2.2)+1.3*DONE,.8,GONE);}g=min(g,abs(max(abs(q.x)-.76,abs(q.y)-1.2))-.007);if(g>.2)gl=.6;}
+else{g=abs(max(abs(q.z)-.15,abs(q.y)-1.16))-.008;gl=.45+.6*DONE;}
+k+=HALO*.5*exp(-length(q-TIP)*5.)*exp(-PAST*5.);return etch(k,g,t,gl);}
+k=k*1.25+tint(vec3(.12,.05,.05));
+if(b<m){g=abs(c.x-.72)-.02;gl=.8+1.6*exp(-PAST*6.);if(c.x<.1)gl=.5+2.*exp(-PAST*4.),g=c.x-.03-.1*exp(-PAST*4.);return etch(k,g,t,gl);}
+if(h.y>-.2){vec2 u=abs(h.z)>.165?h.xy:h.xz;g=one(u*3.1,vec3(1.,2.,1.),vec3(4.,1.,2.))*.5;}else{g=abs(fract(h.y*5.)-.5)*.2-.012;g=h.y<-.75?g:9.;}
+return etch(k,g,t,.9);}`,
+
 /* Herald: the owl that keeps watch. It spreads its wings, and the light runs out along the feathers. */
 owl:`
 vec3 at(){return vec3(0,.2+sin(T*1.1)*.09,0);}
@@ -496,6 +527,7 @@ tree:'A great tree stands in a calm sea. The carved blocks of its crown drift ap
 tortoise:'A tortoise walks over a calm sea. The plates of its shell lift, a glowing tree of branches grows out, and then both fold back in.',
 apple:'A carved apple floats over a calm sea around a glowing core. It opens, sends out small blocks and takes them back in.',
 neuron:'A neuron floats over a calm sea. Signals run from its body to the nodes around it.',
+chisel:'A hammer and a chisel carve signs into a standing stone over a calm sea. Each sign lights up as it is struck.',
 owl:'A carved owl hovers over a calm sea. It spreads its wings, then folds them again.'};
 
 /* The colours of the scene in every theme: what the red turns into, and the light of the carved signs with its halo. White stays white. */
@@ -505,6 +537,7 @@ forest:[[.05,.62,.27],[1,.88,.5],[.7,.55,.2]],
 ember:[[.93,.36,.03],[.55,.93,1],[.2,.62,.75]],
 lagoon:[[.02,.52,.66],[1,.88,.5],[.7,.55,.2]],
 cobalt:[[.13,.3,1],[.55,.93,1],[.2,.62,.75]],
+obsidian:[[.27,.29,.36],[1,.8,.38],[.75,.48,.12]],
 orchid:[[.6,.16,.95],[.55,.93,1],[.2,.62,.75]]};
 
 const scene=()=>{

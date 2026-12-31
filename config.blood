@@ -20,10 +20,10 @@ pub struct Redirect {
 }
 
 /// The symbols that the picture of the home page can show. The first one is the default.
-pub const SYMBOLS: [str; 6] = ["stone", "tree", "tortoise", "apple", "neuron", "owl"]
+pub const SYMBOLS: [str; 7] = ["stone", "tree", "tortoise", "apple", "neuron", "chisel", "owl"]
 
 /// The colours that a site can have. The first ones are the default.
-pub const THEMES: [str; 6] = ["blood", "forest", "ember", "lagoon", "cobalt", "orchid"]
+pub const THEMES: [str; 7] = ["blood", "forest", "ember", "lagoon", "cobalt", "obsidian", "orchid"]
 
 pub struct Config {
     pub title: str
@@ -50,7 +50,7 @@ pub struct Config {
 }
 
 /// The value of a setting that has to be one of `known`, whose first one is the default.
-priv fn choice(name: str, value: Option<str>, known: [str; 6]) -> str fails { Problem } {
+priv fn choice(name: str, value: Option<str>, known: [str; 7]) -> str fails { Problem } {
     let .Some(v) = value else { return known[0].clone() }
     let names: Vec<str> = []
     for k in known {

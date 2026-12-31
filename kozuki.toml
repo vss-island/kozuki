@@ -1,5 +1,7 @@
 # Kozuki's own documentation, built by itself
 title = "Kozuki"
+symbol = "chisel"
+theme = "obsidian"
 repo = "https://github.com/vss-island/kozuki"
 source = "docs"
 out = "site"
