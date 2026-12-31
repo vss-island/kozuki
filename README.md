@@ -20,7 +20,11 @@ You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.28 and Clan
 blood build -o kozuki
 ./kozuki build example      # writes example/site
 ./kozuki check example      # only looks for mistakes
+./kozuki serve example      # shows it at http://localhost:3000 while you write
 ```
+
+`kozuki serve` loads an open page again when you save a change. If the change has a mistake, the page says what it is.
+Only your own computer can reach the server.
 
 ## Use it in a project
 
@@ -104,6 +108,5 @@ blood test
 
 ## Not here yet
 
-- A server that shows changes while you write
 - Colours that a project chooses itself
 - Fonts that are part of the site: they come from Google Fonts

@@ -136,3 +136,31 @@ test "docs in a folder of a repository link to the right place" {
         assert problem("/r/web", "").contains("gone.rs")
     }
 }
+
+test "a page is built when someone asks for it" {
+    provide { std.sys.MemFs } {
+        small_site("# A\n")?
+        let page = answer("/p", "/start/a.html")
+        assert page.status == 200 && page.kind == "text/html; charset=utf-8"
+        assert answer("/p", "/start/a").body == page.body
+        assert answer("/p", "/").status == 200
+        assert answer("/p", "/kozuki/kozuki.css").kind == "text/css; charset=utf-8"
+        assert answer("/p", "/nothing").status == 404
+        assert answer("/p", "/../kozuki.toml").status == 404
+    }
+}
+
+test "a change and a mistake both change the state" {
+    provide { std.sys.MemFs } {
+        small_site("# A\n")?
+        let first = answer("/p", STATE).body
+        assert answer("/p", STATE).body == first
+        small_site("# A\n\n[x](gone.md)\n")?
+        let bad = answer("/p", "/")
+        assert bad.status == 500
+        assert (std.text.from_utf8(bad.body) ?? "").contains("gone.md")
+        assert answer("/p", STATE).body != first
+        small_site("# A\n")?
+        assert answer("/p", STATE).body == first
+    }
+}
