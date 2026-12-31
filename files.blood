@@ -153,13 +153,9 @@ pub fn with_files(text: str, page: str, folders: Folders) -> (str, Vec<str>) nee
     for line in text.lines() {
         let t = line.trim().clone()
         let code = in_code(mut place, line)
-        // What is in a comment of HTML isn't on the page.
+        // What is in a comment of HTML isn't on the page. As in Markdown, it starts at the start of a line.
         let was = hidden
-        if !code {
-            let open = line.rfind("<!--") ?? line.len()
-            let close = line.rfind("-->") ?? line.len()
-            if open < line.len() { hidden = close == line.len() || close < open } else if close < line.len() { hidden = false }
-        }
+        if !code && (hidden || t.starts_with("<!--")) { hidden = !t.contains("-->") }
         if was || hidden { out.push("$line\n"); continue }
         if !code && !t.starts_with("<<< ") {
             let n: u64 = 0
@@ -219,6 +215,7 @@ test "code comes from a file of the repository" {
         assert page_with("<<< @/b.sql{:line-numbers} [One]\n")?.0.contains("~~~sql:line-numbers [One]\nSELECT 1;\n~~~")
         assert page_with("```\n<<< @/b.sql\n```\n")?.0 == "```\n<<< @/b.sql\n```\n"
         assert page_with("<!--\n<<< gone\n-->\n<<< @/b.sql\n")?.1.is_empty()
+        assert page_with("Write `<!--` first.\n\n<<< @/b.sql\n")?.0.contains("SELECT 1;")
         assert page_with("- <<< @/b.sql\n")?.1[0].contains("line of its own")
         assert page_with("<<< ../../src/gone.rs")?.1[0].contains("leads to nothing")
         assert page_with("<<< ../../src/a.rs#x")?.1[0].contains("no region called \"x\"")
