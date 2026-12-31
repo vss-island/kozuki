@@ -6,7 +6,7 @@
 {{ICON}}<script>try{if(localStorage.kozuki)document.documentElement.dataset.theme=localStorage.kozuki}catch{}</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@50..150,400..900&family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap">
-<link rel="stylesheet" href="{{ROOT}}kozuki/kozuki.css">
+<link rel="stylesheet" href="{{ROOT}}kozuki/kozuki.css?v={{VERSION}}">
 <script type="speculationrules">{"prefetch":[{"where":{"selector_matches":"a[href$='.html'],a[href*='.html#']"},"eagerness":"moderate"}]}</script>
 </head><body>
 <a class="skip" href="#k-main">Skip to content</a>
@@ -18,5 +18,5 @@
 {{REPO}}</header>
 {{MAIN}}
 <dialog id="k-dlg" aria-label="Search the docs"><label><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><input id="k-q" type="search" placeholder="Search all pages" autocomplete="off" aria-controls="k-hits" aria-label="Search all pages"></label><div id="k-hits"></div></dialog>
-<script src="{{ROOT}}kozuki/kozuki.js"></script>
+<script src="{{ROOT}}kozuki/kozuki.js?v={{VERSION}}"></script>
 {{SCRIPT}}</body></html>

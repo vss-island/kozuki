@@ -95,7 +95,7 @@ document.querySelectorAll('.tabs').forEach((box, i) => {
 /* Search. The index is loaded when the box opens for the first time. */
 let index, wait, at = 0;
 const dlg = $('k-dlg'), q = $('k-q'), hits = $('k-hits');
-const load = () => wait ??= fetch(base + 'search.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(d => { index = d }).catch(e => { wait = null; throw e });
+const load = () => wait ??= fetch(base + 'search.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json() }).then(d => { index = d }).catch(e => { wait = null; throw e });
 const glyph = s => '<svg class="glyph" viewBox="0 0 104 104" aria-hidden="true">' + [...s].map((n, i) => `<path transform="translate(${4 + i % 3 * 34} ${4 + (i / 3 | 0) * 34})" d="${index.parts[n]}"/>`).join('') + '</svg>';
 const draw = () => {
   const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
