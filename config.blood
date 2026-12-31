@@ -37,7 +37,7 @@ pub struct Config {
     pub out: str
     /// An SVG inside the source folder, or empty.
     pub logo: str
-    /// Which of `SYMBOLS` floats over the sea of the home page.
+    /// Which of `SYMBOLS` stands in the landscape of the home page.
     pub symbol: str
     /// Which of `THEMES` colours the site.
     pub theme: str

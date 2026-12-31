@@ -303,7 +303,7 @@ ${flies?`for(int i=0;i<3;i++){float k=float(i),s=3.4+2.2*k;vec2 q=p*s+vec2(T*.06
 `:`for(int i=0;i<4;i++){float k=float(i),s=3.2+2.1*k;vec2 q=p*s+vec2(-T*(.55+.13*k)+sin(p.y*2.+T*.4+k)*.25,T*(.22+.05*k)+sin(p.x*2.5-T*.7+k*2.)*.18);vec2 g=floor(q),f=q-g-.5;float e=h(g+k*37.);if(e>(Z>.9?.3:.42))continue;
 f-=(vec2(h(g+3.),h(g+5.))-.5)*.6;f*=rot(e*40.+T*(1.+e*3.));f.y/=.32+.6*abs(sin(T*(1.2+e*4.)+e*50.));float r=.075+.05*h(g+11.);f.y*=1.7;f.x+=f.y*f.y*4.;
 float d=length(f)-r,bl=px*s*1.5+(i==0?.03:0.);c=mix(c,mix(LEAFD,LEAFL,.45+.55*h(g+17.)),smoothstep(bl,-bl,d)*(i==0?.75:.95));}`}
-vec3 dk=mix(TOP,vec3(0),.45);if(Z>.9)c=mix(c,dk,.78*smoothstep(.54,.16,uv.x));else c=mix(c,dk,smoothstep(.64,.42,uv.y)*.8);
+vec3 dk=mix(TOP,vec3(0),.45);if(Z>.9)c=mix(c,dk,.86*smoothstep(.60,.24,uv.x));else c=mix(c,dk,smoothstep(.64,.42,uv.y)*.8);
 gl_FragColor=vec4(c,1.);}`;
 
 const hex=a=>`vec3(${[0,2,4].map(i=>(parseInt(a.slice(i,i+2),16)/255).toFixed(3))})`;
@@ -360,8 +360,11 @@ if(t>0.)col=skin(o-of+d*t,d,t);gl_FragColor=t>0.?vec4(pow(max(col,0.),vec3(.9)),
   const use=({pr,u},to,w,h)=>{const thin=cv.clientWidth<=940;gl.useProgram(pr);gl.bindFramebuffer(gl.FRAMEBUFFER,to);gl.viewport(0,0,w,h);gl.uniform2f(u.R,w,h);thin?gl.uniform2f(u.C,.5,.66):gl.uniform2f(u.C,.74,.46);gl.uniform1f(u.Z,thin?.86:1);return u};
   let q=1,seen=true,raf=0,last=0,slow=0,mx=0,my=0,tx=0,ty=0,T=5.2;
   /* The landscape gets every pixel of the screen, up to 2.6 million. The symbol costs far more, so it gets fewer. */
-  const size=()=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const fit=(most,dots)=>Math.min(devicePixelRatio||1,most,Math.sqrt(dots/(w*h))),px=s=>[Math.max(1,w*s|0),Math.max(1,h*s|0)],few=fit(1.75,name==='stone'?1.5e6:1.1e6)*q;
-    const all=fit(2,2.6e6),[a,b]=px(all);if(back.w!==a||back.h!==b){back.size(a,b);use(paint1,back.f,a,b);gl.drawArrays(gl.TRIANGLES,0,3)}
+  let later=0;
+  const size=still=>{const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;const fit=(most,dots)=>Math.min(devicePixelRatio||1,most,Math.sqrt(dots/(w*h))),px=s=>[Math.max(1,w*s|0),Math.max(1,h*s|0)],few=fit(1.75,name==='stone'?1.5e6:1.1e6)*q;
+    const all=fit(2,2.6e6),[a,b]=px(all);if(back.w!==a||back.h!==b){clearTimeout(later);
+      /* While someone drags the window, the old painting is stretched. */
+      if(back.w&&!still)later=setTimeout(()=>size(true),200);else{back.size(a,b);use(paint1,back.f,a,b);gl.drawArrays(gl.TRIANGLES,0,3)}}
     front.size(...px(few));[cv.width,cv.height]=px(all*Math.max(q,.5));paint()};
   const ease=x=>x*x*(3-2*x);
   const paint=()=>{const thin=cv.clientWidth<=940,k=T%11;const o=k<4.5?ease(k/4.5):k<6.2?1:k<7.3?1-ease((k-6.2)/1.1):0;
