@@ -262,7 +262,7 @@ priv fn read(path: str, shown: str) -> str needs { std.sys.Fs } fails { Problem 
 }
 
 /// `path` from the root of the file system, with links followed. The end of it doesn't have to exist.
-priv fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn real(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     try { std.sys.Fs.resolve(path)? } catch {
         std.sys.IoError { kind: .NotFound, .. } => {
             let parent = std.path.parent(path) ?? "."
@@ -290,7 +290,7 @@ priv fn repository(dir: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.
     (dir.clone(), "")
 }
 
-priv fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
+pub fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
 
 /// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
 /// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
@@ -333,10 +333,12 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     }
     let pages: Vec<Page> = []
     let taken: Set<str> = Set.new()
+    let folders = Folders { docs: source.clone(), top: real(std.path.normalize(top))? }
     for e in move list {
-        let text = read("$source/${e.file}", "${c.source}/${e.file}")?
+        let (text, missing_files) = with_files(read("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
         let home = url_of(e.file) == "index.html"
         let page = render(move e, text, site, home)
+        for why in missing_files { page.broken.push("${page.entry.file}: $why") }
         if !home { page.sign_name = sign_name(c.look.symbol, page.entry.file, mut taken) }
         pages.push(page)
     }

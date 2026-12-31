@@ -109,6 +109,8 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
   A box in a list needs the indent of its list item.
 - **Tabs** of code blocks, between `::: code-group` and `:::`. The name of a tab is in brackets, as in
   <code>```json [config.json]</code>.
+- **Marked lines:** <code>```ts {2,4-6}</code> highlights lines, `// [!code ++]` marks one as added, and `:line-numbers` counts them.
+- **Code from a file** of the repository: `<<< ../src/main.rs#region`. The build stops when it is gone.
 
 [The example](example/docs/guides/write.md) shows most of it.
 
