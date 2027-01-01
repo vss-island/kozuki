@@ -1028,45 +1028,52 @@ float i=q.y>0.?0.:1.;vec3 f=fact(q,id,i);f.xz*=rot(T*.7+id);f.xy*=rot(T*.5);retu
 pub fn chisel() -> Symbol {
     symbol("A hammer and a chisel carve signs into a stone that stands in high grass under a full moon. They cut one line at a time and turn with it, and each line lights up as it is struck.", CHISEL)
         .stands_in([.Gate, .Trees])
-        // A standing stone with three signs below each other.
-        .signs("M22 100V22L34 5H74L82 14V100Z", [
-            "M38 17L66 17M38 33L66 33|M38 25L66 25M52 16L52 34|M38 34L38 16L66 16L66 34|M38 16L66 16L66 34L38 34L38 16|M38 34L52 16L66 34|M38 16L66 34M66 16L38 34|M38 16L38 34L66 34|M43 25a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"
-            "M38 45L66 45M38 61L66 61|M38 53L66 53M52 44L52 62|M38 62L38 44L66 44L66 62|M38 44L66 44L66 62L38 62L38 44|M38 62L52 44L66 62|M38 44L66 62M66 44L38 62|M38 44L38 62L66 62|M43 53a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"
-            "M38 73L66 73M38 89L66 89|M38 81L66 81M52 72L52 90|M38 90L38 72L66 72L66 90|M38 72L66 72L66 90L38 90L38 72|M38 90L52 72L66 90|M38 72L66 90M66 72L38 90|M38 72L38 90L66 90|M43 81a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"
+        // A character of the poneglyphs: a square block of four parts, with combs, hooks, rings and dots.
+        .signs("", [
+            "M46 10L10 10L10 52M10 31L38 31|M10 28a18 18 0 1 0 36 0a18 18 0 1 0 -36 0M26 28a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M11 13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M34 13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M46 31L10 31L10 52|M10 10L10 52M28 10L28 31M26 46a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M46 10L46 46|M10 46L10 10L46 10L46 46M28 28L28 46|M10 10L10 52M40 10L10 34M46 28L46 46L28 46|M46 10L10 10L10 46L46 46L46 28M26 28a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M10 10L46 10L46 31L10 31L10 52M28 46a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+            "M58 10L94 10L94 52M94 31L66 31|M58 28a18 18 0 1 0 36 0a18 18 0 1 0 -36 0M74 28a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M89 13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M66 13a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M58 31L94 31L94 52|M94 10L94 52M76 10L76 31M74 46a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M58 10L58 46|M94 46L94 10L58 10L58 46M76 28L76 46|M94 10L94 52M64 10L94 34M58 28L58 46L76 46|M58 10L94 10L94 46L58 46L58 28M74 28a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M94 10L58 10L58 31L94 31L94 52M72 46a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+            "M46 94L10 94L10 52M10 73L38 73|M10 76a18 18 0 1 0 36 0a18 18 0 1 0 -36 0M26 76a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M11 91a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M34 91a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M46 73L10 73L10 52|M10 94L10 52M28 94L28 73M26 58a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M46 94L46 58|M10 58L10 94L46 94L46 58M28 76L28 58|M10 94L10 52M40 94L10 70M46 76L46 58L28 58|M46 94L10 94L10 58L46 58L46 76M26 76a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M10 94L46 94L46 73L10 73L10 52M28 58a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
+            "M58 94L94 94L94 52M94 73L66 73|M58 76a18 18 0 1 0 36 0a18 18 0 1 0 -36 0M74 76a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M89 91a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M66 91a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M58 73L94 73L94 52|M94 94L94 52M76 94L76 73M74 58a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M58 94L58 58|M94 58L94 94L58 94L58 58M76 76L76 58|M94 94L94 52M64 94L94 70M58 76L58 58L76 58|M58 94L94 94L94 58L58 58L58 76M74 76a2 2 0 1 0 4 0a2 2 0 1 0 -4 0|M94 94L58 94L58 73L94 73L94 52M72 58a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"
         ])
 }
 
 priv const CHISEL: str = r##"
 const vec3 HB=vec3(.86,1.3,.26);
-/* Six signs of three lines each. A line takes P seconds: chisel and hammer turn to it, then three strokes drive the cut along it. */
-const float P=1.3,MOVE=.34,TAP=.293,END=23.4,LOOP=28.;
+/* Six signs of LINES lines each. A line takes P seconds: chisel and hammer turn to it, then HITS strokes drive the cut along it. */
+const float LINES=11.,HITS=2.,P=.56,MOVE=.2,TAP=.18,END=6.*LINES*P,LOOP=END+4.6;
 float LINE,CUT,LIFT,DONE,AWAY,GONE,PAST,BLOW;vec3 TIP,FROM,TA,TB,TC;
 vec3 at(){return vec3(.3,.36+sin(T*.6)*.05,0);}
 float reach(){return 15.;}
-/* Line k of sign s: where it starts, its angle, and how long it is. All lines run to the right or down. */
-vec4 level(float x,float y){return vec4(x,y,0,2);}
-vec4 down(float x){return vec4(x,1,1.5708,2);}
-vec4 fall(){return vec4(-1,1,.7854,2.828);}
-vec4 rise(){return vec4(-1,-1,-.7854,2.828);}
+/* Line k of sign s: where it starts, its angle, and how long it is. All lines run to the right or down. One without a length is a dot, and one with a length below zero is a ring around its place. */
+vec4 level(float x,float y,float n){return vec4(x,y,0,n);}
+vec4 down(float x,float y,float n){return vec4(x,y,1.5708,n);}
+vec4 rise(float x,float y,float n){return vec4(x,y,-.7854,n);}
+vec4 dab(float x,float y){return vec4(x,y,0,0);}
+vec4 ring(float x,float y,float r){return vec4(x,y,0,-r);}
+/* The signs follow the script of the poneglyphs: square blocks of combs and hooks, with dots and rings between them. */
 vec4 line(float s,float k){
-if(s<.5)return k<.5?level(-1.,1.):down(k<1.5?-1.:1.);
-if(s<1.5)return k<.5?fall():k<1.5?rise():level(-1.,-1.);
-if(s<2.5)return k<.5?level(-1.,1.):k<1.5?down(0.):level(-1.,-1.);
-if(s<3.5)return k<.5?level(-1.,1.):k<1.5?rise():level(-1.,-1.);
-if(s<4.5)return k<.5?level(-1.,1.):k<1.5?down(0.):level(-1.,0.);
-return k<.5?down(-1.):k<1.5?fall():down(1.);}
-const float SIZE=.235;
-vec2 mid(float s){return vec2((mod(s,2.)-.5)*.74,.74-floor(s*.5+.01)*.6);}
+if(s<.5)return k<.5?dab(-.95,.92):k<1.5?dab(-.48,.92):k<2.5?down(-1.,.4,1.4):k<3.5?level(-1.,.4,.7):k<4.5?level(-1.,-.3,.6):k<5.5?level(-1.,-1.,.7):k<6.5?down(.05,.97,.8):k<7.5?level(.05,.97,.95):k<8.5?down(1.,.97,1.05):k<9.5?ring(.46,-.56,.42):dab(.46,-.56);
+if(s<1.5)return k<.5?ring(-.56,.56,.42):k<1.5?dab(-.56,.56):k<2.5?dab(.3,.95):k<3.5?dab(.82,.95):k<4.5?level(.15,.5,.85):k<5.5?down(1.,.5,1.5):k<6.5?down(.52,.16,.36):k<7.5?level(-1.,-.15,.95):k<8.5?down(-1.,-.15,.85):k<9.5?level(-.56,-.58,1.15):level(-1.,-1.,.7);
+if(s<2.5)return k<.5?down(-1.,1.,2.):k<1.5?down(-.55,.7,1.15):k<2.5?level(-1.,-1.,.85):k<3.5?down(-.15,-.5,.5):k<4.5?down(1.,1.,.5):k<5.5?level(-.1,.5,1.1):k<6.5?level(.1,.05,.9):k<7.5?down(1.,.05,1.05):k<8.5?level(.4,-.42,.6):k<9.5?dab(.25,-.95):dab(.66,-.95);
+if(s<3.5)return k<.5?level(-.95,1.,.8):k<1.5?down(-.15,1.,1.95):k<2.5?down(-.95,.55,1.05):k<3.5?level(-.95,.1,.4):k<4.5?dab(-.95,-.93):k<5.5?level(-.55,-.95,.4):k<6.5?dab(.25,.95):k<7.5?down(.25,.52,.72):k<8.5?level(.62,1.,.38):k<9.5?down(1.,1.,1.1):ring(.6,-.6,.38);
+if(s<4.5)return k<.5?ring(-.52,.52,.46):k<1.5?dab(-.52,.52):k<2.5?down(-1.,-.25,.75):k<3.5?down(-.52,-.3,.3):k<4.5?level(-1.,-1.,.85):k<5.5?level(.2,.97,.8):k<6.5?down(1.,.97,1.97):k<7.5?down(.5,.55,.25):k<8.5?level(.05,-.1,.95):k<9.5?down(.05,-.1,.5):level(.05,-.6,.95);
+return k<.5?down(-1.,1.,2.):k<1.5?rise(-1.,.38,.8):k<2.5?dab(-.48,.02):k<3.5?dab(-.48,-.5):k<4.5?level(-1.,-1.,1.05):k<5.5?down(.05,1.,.95):k<6.5?level(.42,1.,.58):k<7.5?down(1.,1.,2.):k<8.5?level(.52,.58,.48):k<9.5?level(.52,.15,.48):level(.05,-.35,.95);}
+/* Half of how big a sign is, and half of how wide a cut is. */
+const float SIZE=.255,WIDE=.029;
+vec2 mid(float s){return vec2((mod(s,2.)-.5)*.74,.8-floor(s*.5+.01)*.64);}
 vec2 way(float a){return vec2(cos(a),-sin(a));}
-/* The place on line i after a part f of it, and its angle. */
-vec3 spot(float i,float f){float s=floor(i/3.+.01);vec4 l=line(s,i-s*3.);return vec3(mid(s)+SIZE*(l.xy+way(l.z)*l.w*f),l.z);}
-void pre(){float c=mod(T,LOOP),t=mod(c,P),x;LINE=min(floor(c/P),17.);if(c>=END)t=P+c-END;
-x=t<MOVE+TAP?t/(MOVE+TAP):t<MOVE+3.*TAP?fract((t-MOVE)/TAP):0.;LIFT=(x<.55?smoothstep(.1,.55,x):1.-sq((x-.55)/.45))*(t<MOVE+TAP?.62:.42);
-float n=clamp(floor((t-MOVE)/TAP),0.,3.);PAST=n<.5?(c<P?9.:t+P-MOVE-3.*TAP):t-MOVE-n*TAP;BLOW=LINE*3.+n;
-CUT=n<.5?0.:(n-1.+smoothstep(0.,.07,PAST))/3.;
-DONE=smoothstep(END,END+.5,c)*(1.-smoothstep(26.2,27.4,c));GONE=smoothstep(26.2,27.4,c);AWAY=smoothstep(END+.2,END+1.,c)*(1.-smoothstep(27.1,28.,c));
-float go=smoothstep(0.,MOVE,t);vec3 a=spot(LINE,CUT),b=spot(max(LINE-1.,0.),1.);FROM=vec3((n<.5?spot(max(LINE-1.,0.),2./3.):spot(LINE,(n-1.)/3.)).xy,-HB.z);
-a=mix(b,a,LINE<.5?1.:go);a=mix(a,spot(0.,0.),smoothstep(23.7,24.9,c));TIP=vec3(a.xy,-HB.z);
+/* The place on line i after a part f of it, and the angle of the chisel there, which only sways on a ring. */
+vec3 spot(float i,float f){float s=floor(i/LINES+.001);vec4 l=line(s,i-s*LINES);float a=f*6.2832;if(l.w<0.)return vec3(mid(s)+SIZE*(l.xy-l.w*vec2(sin(a),cos(a))),.6*sin(a));return vec3(mid(s)+SIZE*(l.xy+way(l.z)*l.w*f),l.z);}
+/* How far u is from the first part f of line l, whose edge is as uneven as if cut by hand. */
+float cut(vec2 u,vec4 l,float f){vec2 v=u-l.xy,w=way(l.z);float d,a=f*6.2832;if(l.w<0.){float b=atan(v.x,v.y);if(b<0.)b+=6.2832;d=b<a?abs(length(v)+l.w):min(length(v+vec2(0,l.w)),length(v+l.w*vec2(sin(a),cos(a))));}else d=length(v-w*clamp(dot(v,w),0.,l.w*f));
+return d*SIZE-WIDE*(1.+.22*sin(u.x*13.+u.y*4.)*sin(u.y*11.-u.x*3.)+(l.w==0.?.35:0.));}
+void pre(){float c=mod(T,LOOP),t=mod(c,P),x;LINE=min(floor(c/P),6.*LINES-1.);if(c>=END)t=P+c-END;
+x=t<MOVE+TAP?t/(MOVE+TAP):t<MOVE+HITS*TAP?fract((t-MOVE)/TAP):0.;LIFT=(x<.55?smoothstep(.1,.55,x):1.-sq((x-.55)/.45))*(t<MOVE+TAP?.62:.42);
+float n=clamp(floor((t-MOVE)/TAP),0.,HITS);PAST=n<.5?(c<P?9.:t+P-MOVE-HITS*TAP):t-MOVE-n*TAP;BLOW=LINE*HITS+n;
+CUT=n<.5?0.:(n-1.+smoothstep(0.,.07,PAST))/HITS;
+DONE=smoothstep(END,END+.5,c)*(1.-smoothstep(END+2.8,END+4.,c));GONE=smoothstep(END+2.8,END+4.,c);AWAY=smoothstep(END+.2,END+1.,c)*(1.-smoothstep(END+3.7,LOOP,c));
+float go=smoothstep(0.,MOVE,t);vec3 a=spot(LINE,CUT),b=spot(max(LINE-1.,0.),1.);FROM=vec3((n<.5?spot(max(LINE-1.,0.),1.-1./HITS):spot(LINE,(n-1.)/HITS)).xy,-HB.z);
+a=mix(b,a,LINE<.5?1.:go);a=mix(a,spot(0.,0.),smoothstep(END+.3,END+1.5,c));TIP=vec3(a.xy,-HB.z);
 /* The chisel leans up and back from where the cut goes, so that the cut stays in sight, and the handle of the hammer stands square to the line. */
 TA=normalize(vec3(-.24*way(a.z)+vec2(0,.4),-1.));TB=vec3(sin(a.z),cos(a.z),0);TB=normalize(TB-TA*dot(TB,TA));TC=cross(TA,TB);
 TIP+=TA*(AWAY*.6+(LINE<.5?0.:.09*sin(3.1416*clamp(t/MOVE,0.,1.)))-.02*exp(-PAST*14.));}
@@ -1081,8 +1088,8 @@ float slab(vec3 p){p.x+=.03*sin(p.y*2.3);float r=box(p,HB,.05);float cut=dot(p-v
 float map(vec3 p){p=turn(p);float s=slab(p);vec3 t=tool(p);float b=length(t-vec3(.8,-.2,0))-1.6;if(b>.3)return min(s,b)*1.24;return min(min(s,min(iron(t),hammer(maul(t))*.9)),chips(p))*1.24;}
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p),c=tool(q),h=maul(c);vec3 k=rock(p,d,n,h1(floor(q*60.)));float a=slab(q),b=iron(c),m=hammer(h)*.9,f=chips(q),g=9.,gl=.8;
 if(f<min(a,min(b,m)))return G*1.6;
-if(a<min(b,m)){if(q.z<-HB.z+.03){float s=clamp(floor(q.x/.74+1.),0.,1.)+2.*clamp(floor((.74-q.y)/.6+.5),0.,2.);vec2 u=(q.xy-mid(s))/SIZE;float fresh=9.,now=mod(T,LOOP)/P;
-for(int j=0;j<3;j++){float i=s*3.+float(j),part=i<LINE?1.:i<LINE+.5?CUT:0.;if(part<=0.)continue;vec4 l=line(s,float(j));vec2 w=way(l.z),v=u-l.xy;float along=dot(v,w),e=length(v-w*clamp(along,0.,l.w*part))*SIZE-.034;if(e<g){g=e;fresh=min(i<LINE?now-i-.95:PAST*.5,2.);}}
+if(a<min(b,m)){if(q.z<-HB.z+.03){float s=clamp(floor(q.x/.74+1.),0.,1.)+2.*clamp(floor((.8-q.y)/.64+.5),0.,2.);vec2 u=(q.xy-mid(s))/SIZE;float fresh=9.,now=mod(T,LOOP)/P;
+for(int j=0;j<int(LINES);j++){float i=s*LINES+float(j),part=i<LINE?1.:i<LINE+.5?CUT:0.;if(part<=0.)continue;float e=cut(u,line(s,float(j)),part);if(e<g){g=e;fresh=min(i<LINE?(now-i-.95)*.43:PAST*.5,2.);}}
 if(g<8.){g+=.3*GONE;gl=mix(.7+1.9*exp(-fresh*3.)+1.3*DONE,.8,GONE);}float edge=abs(max(abs(q.x)-.76,abs(q.y)-1.2))-.007;if(edge<g){g=edge;gl=.75+.9*DONE;}}
 else{g=abs(max(abs(q.z)-.15,abs(q.y)-1.16))-.008;gl=.45+.6*DONE;}
 k+=HALO*.5*exp(-length(q-TIP)*6.)*exp(-PAST*9.);return etch(k,g,t,gl);}
