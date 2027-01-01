@@ -13,7 +13,7 @@ a:hover{text-decoration-thickness:2px}
 button{font:inherit;color:inherit;cursor:pointer}
 h1,h2,h3,h4,h5,h6{font-family:var(--disp);line-height:1.15;text-wrap:balance;font-stretch:var(--wide);font-weight:750}h4,h5,h6{font-size:1em}
 b,strong{font-weight:600}:is(h1,h2,h3,h4,h5,h6) :is(b,strong){font-weight:inherit}p,li{text-wrap:pretty}
-[hidden]{display:none!important}
+:where([hidden]:not(#k-copy)),:root:not(.can-copy) #k-copy[hidden]{display:none!important}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:#fff;color:#000;padding:12px}
 
 /* top bar */

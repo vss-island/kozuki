@@ -1,9 +1,13 @@
-/// A server for the time of writing. It builds the site for every request, which takes a few
-/// milliseconds, and pages load again when something has changed.
+/// A server for the time of writing. It rebuilds the site without writing files, reuses a finished
+/// build briefly for requests that arrive together, and reloads open pages when something changes.
 namespace kozuki
 
 /// The address that pages ask for the state of the site. No page can have it, as it has no ending.
 priv const STATE: str = "/kozuki/state"
+
+/// How long a finished build is reused across a page and its styles, scripts and pictures. Shorter
+/// than the watcher's one-second poll, so edits still reload promptly.
+priv const CACHE_NS: u64 = 500_000_000
 
 /// Text that is different after every change to the site.
 priv fn state(b: Built) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -47,29 +51,77 @@ priv struct Answer {
 
 priv fn html(status: u16, text: str) -> Answer { Answer { status, kind: kind_of(".html"), body: std.bytes.of_str(text) } }
 
-/// The answer to a request for `path`, which starts with a slash.
-priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } {
+/// A finished build, or the mistake that stopped it.
+priv enum Snapshot {
+    Ready { built: Built, now: str },
+    Broken { message: str },
+}
+
+priv struct Cached {
+    priv at: u64
+    priv site: Snapshot
+}
+
+priv fn snapshot(dir: str) -> Snapshot needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } {
     try {
         let b = build(dir)?
         let now = state(b)?
-        if path == STATE { return Answer { status: 200, kind: "text/plain", body: std.bytes.of_str(now) } }
-        let want = kozuki.text.decode(path[1..path.len()].clone())
-        // GitHub Pages also finds a page without its ending.
-        let names: Vec<str> = if want.is_empty() || want.ends_with("/") { ["${want}index.html"] } else { [want.clone(), "$want.html"] }
-        for name in names {
-            for f in b.files {
-                if f.path != name { continue }
-                if !name.ends_with(".html") { return Answer { status: 200, kind: kind_of(name), body: f.bytes() } }
-                return html(200, "${f.text}${watcher(now)}")
-            }
-            for a in b.assets {
-                if a.path == name { return Answer { status: 200, kind: kind_of(name), body: std.sys.Fs.read(a.from)? } }
-            }
-        }
-        html(404, page_of_text("There is no page here", path, now))
+        .Ready { built: b, now }
     } catch {
-        Problem { message } => broken(path, message),
-        std.sys.IoError { path: file, kind, .. } => broken(path, "$file: $kind"),
+        Problem { message } => .Broken { message },
+        std.sys.IoError { path: file, kind, .. } => .Broken { message: "$file: $kind" },
+    }
+}
+
+priv fn respond(site: Snapshot, path: str) -> Answer needs { std.sys.Fs } {
+    match site {
+        .Broken { message } => broken(path, message),
+        .Ready { built: b, now } => {
+            if path == STATE { return Answer { status: 200, kind: "text/plain", body: std.bytes.of_str(now) } }
+            let want = kozuki.text.decode(path[1..path.len()].clone())
+            // GitHub Pages also finds a page without its ending.
+            let names: Vec<str> = if want.is_empty() || want.ends_with("/") { ["${want}index.html"] } else { [want.clone(), "$want.html"] }
+            for name in names {
+                for f in b.files {
+                    if f.path != name { continue }
+                    if !name.ends_with(".html") { return Answer { status: 200, kind: kind_of(name), body: f.bytes() } }
+                    return html(200, "${f.text}${watcher(now)}")
+                }
+                for a in b.assets {
+                    if a.path == name {
+                        return match try std.sys.Fs.read(a.from) {
+                            .Ok(body) => Answer { status: 200, kind: kind_of(name), body },
+                            .Err(std.sys.IoError { path: file, kind, .. }) => broken(path, "$file: $kind"),
+                        }
+                    }
+                }
+            }
+            html(404, page_of_text("There is no page here", path, now))
+        },
+    }
+}
+
+/// The answer to a request for `path`, which starts with a slash.
+priv fn answer(dir: str, path: str) -> Answer needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } {
+    respond(snapshot(dir), path)
+}
+
+/// The answer to a request for `path`, reusing `cache` while it is younger than `CACHE_NS`.
+priv fn answer_cached(dir: str, path: str, cache: std.sync.Mutex<Option<Cached>>) -> Answer needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands, std.sys.Clock } {
+    cache.with { mut slot =>
+        let checked = std.sys.Clock.now()
+        let fresh = match slot {
+            .Some(c) => checked >= c.at && checked - c.at < CACHE_NS,
+            .None => false,
+        }
+        if !fresh {
+            let site = snapshot(dir)
+            slot = .Some(Cached { at: std.sys.Clock.now(), site })
+        }
+        match slot {
+            .Some(c) => respond(c.site, path),
+            .None => broken(path, "No site snapshot"),
+        }
     }
 }
 
@@ -80,11 +132,17 @@ priv fn broken(path: str, message: str) -> Answer {
     else { html(500, page_of_text("Something needs a fix", message, now)) }
 }
 
-priv layer Preview(move dir: str): http.App needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } {
+priv fn drop_cache(move cache: std.sync.Mutex<Option<Cached>>) {
+    let _ = std.sync.Mutex.into_inner(move cache)
+}
+
+priv layer Preview(move dir: str): http.App needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands, std.sys.Clock } {
+    let cache: std.sync.Mutex<Option<Cached>> = std.sync.Mutex.new(.None)
+    defer drop_cache(move cache)
     fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } { b.add(.Get, "/", 0)? }
 
     fn handle(mut req: http.Request) -> http.Response {
-        let a = answer(dir, std.text.from_utf8_slice(req.path()) ?? "/")
+        let a = answer_cached(dir, std.text.from_utf8_slice(req.path()) ?? "/", cache)
         http.Response.bytes(a.status, move a.body).with_content_type(a.kind).with_header("cache-control", "no-store")
     }
 }
