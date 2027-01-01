@@ -18,5 +18,6 @@
 {{REPO}}</header>
 {{OLD}}{{MAIN}}
 <dialog id="k-dlg" aria-label="Search the docs"><label><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><input id="k-q" type="search" placeholder="Search all pages" autocomplete="off" aria-controls="k-hits" aria-label="Search all pages"></label><div id="k-hits"></div></dialog>
-<script src="{{SHARED}}kozuki/kozuki.js?v={{VERSION}}"></script>
+<div id="k-say" class="skip" role="status"></div>
+<script src="{{SHARED}}kozuki/kozuki.js?v={{VERSION}}" onerror="document.documentElement.classList.remove('can-copy')"></script>
 {{SCRIPT}}</body></html>

@@ -21,7 +21,8 @@ pub const SHELL: str = r####"<!DOCTYPE html>
 {{REPO}}</header>
 {{OLD}}{{MAIN}}
 <dialog id="k-dlg" aria-label="Search the docs"><label><svg class="i"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><input id="k-q" type="search" placeholder="Search all pages" autocomplete="off" aria-controls="k-hits" aria-label="Search all pages"></label><div id="k-hits"></div></dialog>
-<script src="{{SHARED}}kozuki/kozuki.js?v={{VERSION}}"></script>
+<div id="k-say" class="skip" role="status"></div>
+<script src="{{SHARED}}kozuki/kozuki.js?v={{VERSION}}" onerror="document.documentElement.classList.remove('can-copy')"></script>
 {{SCRIPT}}</body></html>
 "####
 
@@ -55,7 +56,7 @@ a:hover{text-decoration-thickness:2px}
 button{font:inherit;color:inherit;cursor:pointer}
 h1,h2,h3,h4,h5,h6{font-family:var(--disp);line-height:1.15;text-wrap:balance;font-stretch:var(--wide);font-weight:750}h4,h5,h6{font-size:1em}
 b,strong{font-weight:600}:is(h1,h2,h3,h4,h5,h6) :is(b,strong){font-weight:inherit}p,li{text-wrap:pretty}
-:where([hidden]:not(#k-copy)),:root:not(.can-copy) #k-copy[hidden]{display:none!important}
+[hidden]{display:none!important}
 .skip{position:absolute;left:-999px}.skip:focus{left:16px;top:16px;z-index:9;background:#fff;color:#000;padding:12px}
 
 /* top bar */
@@ -116,7 +117,8 @@ footer a{color:var(--ice)}footer span{margin-right:auto}
 #k-cap{background:linear-gradient(100deg,var(--dusk),var(--red) 62%,var(--hot));color:#fff;min-height:270px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:36px clamp(20px,4.5vw,72px);overflow:hidden;position:relative}
 #k-cap p{margin:0 0 10px;font-size:var(--ui)}
 #k-cap h1{font-size:clamp(34px,4.5vw,64px);margin:0;letter-spacing:-.02em;outline:0;font-weight:800}
-#k-copy{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;color:#ffffffc7;font-size:var(--small)}#k-copy:hover{color:#fff}#k-copy .i{width:16px;height:16px;stroke-width:1.5}
+#k-copy{display:flex;align-items:center;gap:8px;margin-top:8px;min-height:44px;padding:0;border:0;border-radius:6px;background:none;color:#ffffffc7;font-size:var(--small)}#k-copy:enabled:hover{color:#fff}#k-copy:disabled{cursor:default}#k-copy .i{width:16px;height:16px;stroke-width:1.5}
+:root:not(.can-copy) #k-copy{display:none}
 .glyph{fill:none;stroke:var(--ice);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #k-cap .glyph{width:200px;height:200px;flex:none;filter:drop-shadow(0 0 14px color-mix(in srgb,var(--ice) 53%,transparent))}
 #k-cap .glyph path{stroke-dasharray:1;stroke-dashoffset:0;animation:carve .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--d)*70ms)}
@@ -305,26 +307,32 @@ const show = () => {
 show();
 addEventListener('pagehide', () => { try { sessionStorage.kozukiNav = nav.scrollTop } catch {} });
 
+/* Shows on a button how copying went, and tells screen readers. */
+const say = (b, label, t) => {
+  const old = label.dataset.old ??= label.textContent;
+  label.textContent = $('k-say').textContent = t;
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => { label.textContent = old; $('k-say').textContent = '' }, 1600);
+};
+
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
-  const put = t => { b.firstChild.textContent = t; b.ariaLabel = t || 'Copy' }, say = t => { put(t); clearTimeout(b.timer); b.timer = setTimeout(put, 1600, '') };
   /* Lines that are shown as removed aren't part of the code. */
   const code = b.closest('figure').querySelector('pre').cloneNode(true);
   code.querySelectorAll('.minus').forEach(l => l.remove());
   /* Browsers have no clipboard on pages without HTTPS. */
-  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
+  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say(b, b.firstChild, 'Copied'), () => say(b, b.firstChild, 'Copy failed'));
 });
 
 /* The page as Markdown, to paste it into a chat or a note. The text has to be there as a promise, because Safari only
    lets a page copy right after a click. */
 const all = $('k-copy');
 if (all && navigator.clipboard && window.ClipboardItem) {
-  all.hidden = false;
+  all.disabled = false;
   all.onclick = () => {
-    const label = all.lastChild, say = t => { label.textContent = t; clearTimeout(all.timer); all.timer = setTimeout(() => label.textContent = 'Copy page', 1600) };
     const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
-    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say(all, all.lastChild, 'Copied as Markdown'), () => say(all, all.lastChild, 'Copy failed'));
   };
 }
 
