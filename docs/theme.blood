@@ -1,11 +1,17 @@
-/// The theme of Kozuki's own documentation: the chisel in dark stone, but what is carved bleeds.
+/// The theme of Kozuki's own documentation. Each colour has one job: stone is what things are made of, blood is what is
+/// carved and what can be clicked, and steel is for code.
 namespace theme
 
 pub fn theme() -> look.Theme {
-    look.obsidian()
+    look.theme("#626778", "#ff938b")
         .lit_by(look.Light { rock: "#454a5c", sign: "#8c0209", halo: "#4a0106" })
+        .painted(look.Paint {
+            sky_top: "#0a0c14", sky: "#262b3a", horizon: "#8d8f9f", sun: "#f6ecea"
+            far: "#454b5e", near: "#10131b"
+            grass_dark: "#0a0b10", grass_light: "#575d70", bloom: "#e9dcdc", leaf_dark: "#3a0508", leaf_light: "#c4202a"
+        }).starry()
         .showing(bleeding())
-        .css(BUTTON)
+        .css("$PAGES$BUTTON")
 }
 
 /// The built-in chisel with a skin of its own, which calls the old one for everything but the face of the stone.
@@ -15,8 +21,21 @@ fn bleeding() -> look.Symbol {
     s.says("A hammer and a chisel carve signs into a stone that stands in high grass under a full moon. They cut one line at a time and turn with it, and blood wells up in each line and runs down the stone. The frame around them bleeds too.")
 }
 
+/// Blood for signs, links and the page that someone is on. Code is steel, because added lines in red would look like
+/// removed ones.
+const PAGES: str = r#"
+:root { --link: light-dark(#a8040d, #ff938b) }
+#k-cap .glyph { stroke: #a8040d; filter: drop-shadow(0 0 12px #8c020973) }
+#k-nav a[aria-current], #k-next a:hover { background: #a8040d }
+.note, .tip, .important { border-color: #626778 }
+.warning, .caution { border-color: #c4202a }
+.code { --ice: #a9c0f5 }
+.res { background: #d3d9e8 }
+"#
+
 /// The main button of the home page, with drops that hang from its lower edge.
 const BUTTON: str = r#"
+.go { row-gap: 34px }
 .go a { position: relative }
 .go a:first-child { background: linear-gradient(#a8040d, #7d0208); color: #fff; box-shadow: inset 0 1px #ffffff40 }
 .go a:first-child::after {
