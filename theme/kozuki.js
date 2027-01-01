@@ -29,7 +29,7 @@ addEventListener('pagehide', () => { try { sessionStorage.kozukiNav = nav.scroll
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
-  const say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Copy', 1600) };
+  const put = t => { b.firstChild.textContent = t; b.ariaLabel = t || 'Copy' }, say = t => { put(t); clearTimeout(b.timer); b.timer = setTimeout(put, 1600, '') };
   /* Lines that are shown as removed aren't part of the code. */
   const code = b.closest('figure').querySelector('pre').cloneNode(true);
   code.querySelectorAll('.minus').forEach(l => l.remove());
@@ -43,7 +43,7 @@ const all = $('k-copy');
 if (all && navigator.clipboard && window.ClipboardItem) {
   all.hidden = false;
   all.onclick = () => {
-    const say = t => { all.textContent = t; setTimeout(() => all.textContent = 'Copy page', 1600) };
+    const label = all.lastChild, say = t => { label.textContent = t; clearTimeout(all.timer); all.timer = setTimeout(() => label.textContent = 'Copy page', 1600) };
     const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
     navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
   };
