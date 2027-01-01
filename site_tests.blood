@@ -167,6 +167,73 @@ test "a change and a mistake both change the state" {
     }
 }
 
+priv layer SlowHands: Hands needs { Hands, std.sys.Clock.TestControl } {
+    fn pages(list: Vec<Entry>, texts: Vec<str>, site: Site) -> Vec<Page> { Hands.pages(list, texts, site) }
+
+    fn documents(d: Docs) -> Vec<str> {
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: CACHE_NS.to_i64() })
+        Hands.documents(d)
+    }
+}
+
+test "preview requests reuse a build briefly before rebuilding" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess, Alone, std.sys.Clock.Test } {
+        small_site("# A\n")?
+        let cache: std.sync.Mutex<Option<Cached>> = std.sync.Mutex.new(.None)
+        defer drop_cache(move cache)
+        let first = answer_cached("/p", STATE, cache).body
+        assert answer_cached("/p", "/start/a.html", cache).status == 200
+        assert answer_cached("/p", "/kozuki/kozuki.js", cache).status == 200
+        small_site("# A\n\nUpdated body\n")?
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: (CACHE_NS - 1).to_i64() })
+        assert answer_cached("/p", STATE, cache).body == first
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: 1 })
+        let next = answer_cached("/p", STATE, cache).body
+        assert next != first
+        assert (std.text.from_utf8(answer_cached("/p", "/start/a.html", cache).body) ?? "").contains("Updated body")
+        // A broken build is also cached briefly and clears once the cache ages out.
+        small_site("# A\n\n[x](gone.md)\n")?
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: CACHE_NS.to_i64() })
+        assert answer_cached("/p", "/", cache).status == 500
+        small_site("# A\n\nUpdated body\n")?
+        assert answer_cached("/p", "/", cache).status == 500
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: CACHE_NS.to_i64() })
+        assert answer_cached("/p", "/", cache).status == 200
+    }
+}
+
+test "a slow preview build is still reused after it finishes" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess, Alone, SlowHands, std.sys.Clock.Test } {
+        small_site("# A\n")?
+        let cache: std.sync.Mutex<Option<Cached>> = std.sync.Mutex.new(.None)
+        defer drop_cache(move cache)
+        let first = answer_cached("/p", STATE, cache).body
+        small_site("# A\n\nUpdated body\n")?
+        assert answer_cached("/p", STATE, cache).body == first
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: (CACHE_NS - 1).to_i64() })
+        assert answer_cached("/p", STATE, cache).body == first
+        std.sys.Clock.TestControl.advance(std.time.Duration { ns: 1 })
+        let next = answer_cached("/p", STATE, cache).body
+        assert next != first
+        assert (std.text.from_utf8(answer_cached("/p", "/start/a.html", cache).body) ?? "").contains("Updated body")
+    }
+}
+
+test "doc pages check clipboard support in the head for copy page" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess, Alone } {
+        small_site("# A\n")?
+        write(build("/p")?)?
+        let a = std.sys.Fs.read_text("/p/site/start/a.html")?
+        assert a.contains("document.documentElement.classList.add('can-copy')")
+        assert a.contains("<button id=\"k-copy\" type=\"button\" hidden>")
+        assert a.contains("<span>Copy page</span></button>")
+        let css = std.sys.Fs.read_text("/p/site/kozuki/kozuki.css")?
+        assert css.contains(":where([hidden]:not(#k-copy)),:root:not(.can-copy) #k-copy[hidden]{display:none!important}")
+        let home = std.sys.Fs.read_text("/p/site/index.html")?
+        assert !home.contains("id=\"k-copy\"")
+    }
+}
+
 test "the theme of a project reaches its pages, but its file doesn't" {
     provide { std.sys.Host, Alone } {
         let b = build("example")?
