@@ -217,7 +217,7 @@ main{outline:0}
 /* paper: only what someone reads */
 @media print{
 .formula{overflow:visible}
-:root,:root[data-theme]{color-scheme:light;--small:9pt;--ui:10pt;--base:11pt;--lead:13pt}
+:root,:root[data-theme]{color-scheme:light;--small:10.5pt;--ui:11pt;--base:11pt;--lead:15pt}
 @page{margin:18mm}
 .skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,#k-copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
 #k-doc,#k-cols,#k-bands section{display:block;padding:0}#k-art,#k-art>p,#k-art>ul,#k-art>ol{max-width:none}

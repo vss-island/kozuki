@@ -259,7 +259,7 @@ main{outline:0}
 /* paper: only what someone reads */
 @media print{
 .formula{overflow:visible}
-:root,:root[data-theme]{color-scheme:light;--small:9pt;--ui:10pt;--base:11pt;--lead:13pt}
+:root,:root[data-theme]{color-scheme:light;--small:10.5pt;--ui:11pt;--base:11pt;--lead:15pt}
 @page{margin:18mm}
 .skip,#k-top,#k-nav,#k-toc,#k-next,#k-stone,.source,.copy,#k-copy,.back,.filter,.go,footer,.tabs>[role=tablist]{display:none!important}
 #k-doc,#k-cols,#k-bands section{display:block;padding:0}#k-art,#k-art>p,#k-art>ul,#k-art>ol{max-width:none}
@@ -308,7 +308,7 @@ addEventListener('pagehide', () => { try { sessionStorage.kozukiNav = nav.scroll
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
-  const put = t => { b.firstChild.textContent = t; b.ariaLabel = t || 'Copy' }, say = t => { put(t); setTimeout(put, 1600, '') };
+  const put = t => { b.firstChild.textContent = t; b.ariaLabel = t || 'Copy' }, say = t => { put(t); clearTimeout(b.timer); b.timer = setTimeout(put, 1600, '') };
   /* Lines that are shown as removed aren't part of the code. */
   const code = b.closest('figure').querySelector('pre').cloneNode(true);
   code.querySelectorAll('.minus').forEach(l => l.remove());
@@ -322,7 +322,7 @@ const all = $('k-copy');
 if (all && navigator.clipboard && window.ClipboardItem) {
   all.hidden = false;
   all.onclick = () => {
-    const label = all.lastChild, say = t => { label.textContent = t; setTimeout(() => label.textContent = 'Copy page', 1600) };
+    const label = all.lastChild, say = t => { label.textContent = t; clearTimeout(all.timer); all.timer = setTimeout(() => label.textContent = 'Copy page', 1600) };
     const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
     navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
   };
