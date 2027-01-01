@@ -13,6 +13,30 @@ test "a project's own file makes the theme" {
     }
 }
 
+/// The first colour of a theme that was kept. Nothing can be compiled in a nanosecond.
+priv fn accent_kept(text: str) -> Option<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+    let t: Option<look.Theme> = try { theme_within("docs/theme.blood", text, 1)? }
+    if t is .Some(made) { .Some(made.accent.clone()) } else { .None }
+}
+
+test "a theme is compiled once, until it changes" {
+    provide { std.sys.Host } {
+        let all = cache()?
+        // A source that no earlier run of this test has kept.
+        let text = "// ${std.sys.Fs.temp_seed(all).1}\nnamespace theme\n\npub fn theme() -> look.Theme { look.theme(\"#0b6e8a\", \"#ffe3a0\") }\n"
+        assert accent_kept(text) is .None
+        assert theme_within("docs/theme.blood", text, LIMIT)?.accent == "#0b6e8a"
+        assert accent_kept(text) == .Some("#0b6e8a")
+        assert accent_kept(text.replace("#0b6e8a", "#0b6e8b")) is .None
+        // One that is damaged is made again.
+        let folder = folder_for(all, package(text))
+        std.sys.write_text("$folder/theme.json", "{\"accent\":")?
+        assert theme_within("docs/theme.blood", text, LIMIT)?.accent == "#0b6e8a"
+        assert accent_kept(text) == .Some("#0b6e8a")
+        std.sys.Fs.remove_tree(folder)?
+    }
+}
+
 test "a mistake names the file of the project" {
     provide { std.sys.Host } {
         let e = said("namespace theme\n\npub fn theme() -> look.Theme { look.theme(\"#0b6e8a\", 3) }\n")

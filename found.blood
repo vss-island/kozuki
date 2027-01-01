@@ -123,9 +123,10 @@ priv fn list(c: Config, pages: Vec<Page>) -> str {
     out
 }
 
-priv fn everything(c: Config, pages: Vec<Page>) -> str {
+/// All `copies` of the pages in one text.
+priv fn everything(c: Config, copies: Vec<File>) -> str {
     let out = ""
-    for p in pages { out.push("<!-- ${full(c, p.entry.file)} -->\n\n${copy_of(p).trim()}\n\n") }
+    for f in copies { out.push("<!-- ${full(c, f.path)} -->\n\n${f.text.trim()}\n\n") }
     out
 }
 
@@ -134,8 +135,9 @@ pub fn found_files(c: Config, pages: Vec<Page>) -> Vec<File> {
     let out: Vec<File> = []
     for p in pages { out.push(File { path: p.entry.file.clone(), text: copy_of(p) }) }
     if !c.edition.is_empty() { return out }
+    let whole = everything(c, out)
     out.push(File { path: "llms.txt", text: list(c, pages) })
-    out.push(File { path: "llms-full.txt", text: everything(c, pages) })
+    out.push(File { path: "llms-full.txt", text: whole })
     if c.address.is_empty() { return out }
     let map = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
     for p in pages { map.push("<url><loc>${kozuki.text.escape(page_address(c, p))}</loc></url>\n") }

@@ -69,6 +69,9 @@ priv fn sign_name(symbol: look.Symbol, file: str, mut taken: Set<str>) -> str {
 /// Replaces each `{{KEY}}` of `template` once, from the start to the end, so that text of a page can't be taken for a key.
 pub fn fill(template: str, values: [(str, str)]) -> str {
     let out = ""
+    let size = template.len()
+    for v in values { size += v.1.len() }
+    out.reserve(size)
     let at: u64 = 0
     while at < template.len() {
         let open = template.find_from("{{", at) ?? template.len()
@@ -82,8 +85,17 @@ pub fn fill(template: str, values: [(str, str)]) -> str {
     out
 }
 
-priv fn nav(c: Config, pages: Vec<Page>, current: Page) -> str {
+/// The list of pages as all pages of one folder show it. They only differ in which link is the current one.
+priv struct Menu {
+    priv html: str
+    /// Where the mark of the current page goes, by the address of the page.
+    priv marks: Map<str, u64>
+}
+
+/// The list of `pages` for those in the folder of `url`.
+priv fn Menu.of(c: Config, pages: Vec<Page>, url: str) -> Menu {
     let out = ""
+    let marks: Map<str, u64> = Map.new()
     let section = ""
     let open = false
     for p in pages {
@@ -95,13 +107,38 @@ priv fn nav(c: Config, pages: Vec<Page>, current: Page) -> str {
             out.push("<div>")
             if !section.is_empty() { out.push("<h2>${kozuki.text.escape(section)}</h2>") }
         }
-        let mark = if p.url == current.url { " aria-current=\"page\"" } else { "" }
         // The page for missing addresses is shown in every folder, so its links start at the top of the server.
-        let href = if current.url == "404.html" { "${c.base}${kozuki.text.encode(p.url)}" } else { kozuki.text.link_between(current.url, p.url) }
-        out.push("<a href=\"${kozuki.text.escape(href)}\"$mark>${kozuki.text.escape(p.entry.title)}</a>")
+        let href = if url == "404.html" { "${c.base}${kozuki.text.encode(p.url)}" } else { kozuki.text.link_between(url, p.url) }
+        out.push("<a href=\"${kozuki.text.escape(href)}\"")
+        marks.insert(p.url.clone(), out.len())
+        out.push(">${kozuki.text.escape(p.entry.title)}</a>")
     }
     if open { out.push("</div>") }
-    out
+    Menu { html: out, marks }
+}
+
+/// The list as the page at `url` shows it.
+priv fn Menu.at(m: Menu, url: str) -> str {
+    let at = m.marks.lookup(url) ?? m.html.len()
+    if at == m.html.len() { return m.html.clone() }
+    "${m.html[0..at]} aria-current=\"page\"${m.html[at..m.html.len()]}"
+}
+
+/// The lists for all folders that have a page, and which of them each page shows.
+priv fn menus(c: Config, pages: Vec<Page>) -> (Vec<Menu>, Vec<u64>) {
+    let out: Vec<Menu> = []
+    let shown: Vec<u64> = []
+    let places: Map<str, u64> = Map.new()
+    for p in pages {
+        let folder = kozuki.text.folder(p.url)
+        let at = places.lookup(folder) ?? out.len()
+        if at == out.len() {
+            out.push(Menu.of(c, pages, p.url))
+            places.insert(folder, at)
+        }
+        shown.push(at)
+    }
+    (out, shown)
 }
 
 priv fn next_links(c: Config, pages: Vec<Page>, at: u64) -> str {
@@ -138,7 +175,7 @@ priv fn seed(title: str) -> u64 {
 /// The anchor that the title of a page carries.
 priv fn top(p: Page) -> str { if p.top.is_empty() { "" } else { " id=\"${p.top}\"" } }
 
-priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
+priv fn home_main(c: Config, pages: Vec<Page>, menu: Menu, at: u64) -> str {
     let p: view Page = pages[at]
     let actions = ""
     for a in c.actions { actions.push("<a href=\"${kozuki.text.encode(url_of(a.page))}\">${kozuki.text.escape(a.label)}</a>") }
@@ -149,7 +186,7 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
     let foot = if c.repo.is_empty() { "" } else { "<a href=\"${kozuki.text.escape(c.repo)}\">Source</a>" }
     let lead = if c.tagline.is_empty() { p.lead.clone() } else { kozuki.text.escape(c.tagline) }
     fill(kozuki.theme.HOME, [
-        ("NAV", nav(c, pages, p)),
+        ("NAV", menu.at(p.url)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(c.title)),
         ("SEED", "${seed(c.title)}"),
@@ -162,11 +199,11 @@ priv fn home_main(c: Config, pages: Vec<Page>, at: u64) -> str {
     ])
 }
 
-priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
+priv fn page_main(c: Config, menu: Menu, p: Page, move next: str) -> str {
     let source = if c.repo.is_empty() || p.url == "404.html" { "" }
         else { "<p class=\"source\"><a href=\"${kozuki.text.escape(c.repo)}/blob/${kozuki.text.encode(c.at)}/${kozuki.text.encode(std.path.normalize(std.path.join(c.folder, "${c.source}/${p.entry.file}")))}\">This page on GitHub</a></p>" }
     fill(kozuki.theme.PAGE, [
-        ("NAV", nav(c, pages, p)),
+        ("NAV", menu.at(p.url)),
         ("SECTION", kozuki.text.escape(p.entry.section)),
         ("TOP", top(p)),
         ("NAME", kozuki.text.escape(p.entry.title)),
@@ -174,25 +211,25 @@ priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
         ("HTML", p.html.clone()),
         ("COPY", if p.url == "404.html" { "" } else { "<button id=\"k-copy\" type=\"button\" hidden>Copy page</button>" }),
         ("SOURCE", source),
-        ("NEXT", next.clone()),
+        ("NEXT", next),
         ("TOC", toc(p)),
     ])
 }
 
 /// The page at `at` as a whole HTML document. `logo` is the source of an SVG, or empty.
-pub fn document(c: Config, pages: Vec<Page>, at: u64, logo: str) -> str {
+priv fn document(c: Config, pages: Vec<Page>, menu: Menu, at: u64, logo: str) -> str {
     let p: view Page = pages[at]
-    wrap(c, p, logo, if p.url == "index.html" { home_main(c, pages, at) } else { page_main(c, pages, p, next_links(c, pages, at)) })
+    wrap(c, p, logo, if p.url == "index.html" { home_main(c, pages, menu, at) } else { page_main(c, menu, p, next_links(c, pages, at)) })
 }
 
 /// The page that a server shows for an address that doesn't exist, whatever folder it is in.
 priv fn missing(c: Config, pages: Vec<Page>, logo: str) -> str {
     let site = Site { files: Set.new(), pages: Map.new(), assets: Set.new(), drawings: Map.new(), others: Set.new(), signs: Map.new(), blob: "", source: "", vitepress: false, tagline: false }
     let p = render(Entry { section: "", title: "Page not found", file: "404.md" }, "There is no page at this address. It may have moved, so look for it in the list of pages, or search for it.\n", site, false)
-    wrap(c, p, logo, page_main(c, pages, p, ""))
+    wrap(c, p, logo, page_main(c, Menu.of(c, pages, p.url), p, ""))
 }
 
-priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
+priv fn wrap(c: Config, p: Page, logo: str, move main: str) -> str {
     let home = p.url == "index.html"
     let root = if p.url == "404.html" { kozuki.text.escape(c.base) } else { kozuki.text.to_root(p.url) }
     // All versions share the files of the theme.
@@ -213,7 +250,7 @@ priv fn wrap(c: Config, p: Page, logo: str, main: str) -> str {
         ("MATH", if p.html.contains("<math") || p.intro.contains("<math") || p.lead.contains("<math") { MATH_FONT } else { "" }),
         ("NAME", name),
         ("REPO", if c.repo.is_empty() { "" } else { "<a class=\"gh\" href=\"${kozuki.text.escape(c.repo)}\">GitHub</a>\n" }),
-        ("MAIN", main.clone()),
+        ("MAIN", main),
         ("SCRIPT", if home { "<script src=\"${shared}kozuki/stone.js?v=${c.stamp}\"></script>\n" } else { "" }),
     ])
 }
@@ -303,8 +340,42 @@ priv fn repository(dir: str) -> (str, str) needs { std.sys.Fs } fails { std.sys.
 
 pub fn under(path: str, folder: str) -> bool { path == folder || folder == "/" || path.starts_with("$folder/") }
 
+/// Who does the work that is the same for each page.
+pub service Hands {
+    /// Reads the pages of `list`, whose Markdown is in `texts`.
+    fn pages(list: Vec<Entry>, texts: Vec<str>, site: Site) -> Vec<Page>
+    /// Makes the HTML documents of all pages.
+    fn documents(d: Docs) -> Vec<str>
+}
+
+/// One page after the other. `kozuki serve` needs this, as the server can't start threads while it answers.
+pub layer Alone: Hands {
+    fn pages(list: Vec<Entry>, texts: Vec<str>, site: Site) -> Vec<Page> { [page_of_list(list, texts, site, i) for i in 0..list.len()] }
+
+    fn documents(d: Docs) -> Vec<str> {
+        let (all, shown) = menus(d.c, d.pages)
+        [document(d.c, d.pages, all[shown[i]], i, d.logo) for i in 0..d.pages.len()]
+    }
+}
+
+/// All processors share the pages.
+pub layer Together: Hands needs { std.tasks.Tasks } {
+    fn pages(list: Vec<Entry>, texts: Vec<str>, site: Site) -> Vec<Page> { std.tasks.par_map(order(list.len())) { i => page_of_list(list, texts, site, i) } }
+
+    fn documents(d: Docs) -> Vec<str> {
+        let (all, shown) = menus(d.c, d.pages)
+        std.tasks.par_map(order(d.pages.len())) { i => document(d.c, d.pages, all[shown[i]], i, d.logo) }
+    }
+}
+
+priv fn order(n: u64) -> Vec<u64> { [i for i in 0..n] }
+
+priv fn page_of_list(list: Vec<Entry>, texts: Vec<str>, site: Site, at: u64) -> Page {
+    render(list[at].clone(), texts[at], site, url_of(list[at].file) == "index.html")
+}
+
 /// The docs of one version, read but not written.
-priv struct Docs {
+pub struct Docs {
     priv c: Config
     priv source: str
     priv pages: Vec<Page>
@@ -316,7 +387,7 @@ priv struct Docs {
 
 /// Reads the docs of the project in `dir`, which is in the repository `top`. Nobody can correct an older version, so what
 /// today's settings name and it doesn't have is left out.
-priv fn read_docs(move c: Config, dir: str, top: str) -> Docs needs { std.sys.Fs } fails { Problem, std.sys.IoError } {
+priv fn read_docs(move c: Config, dir: str, top: str) -> Docs needs { std.sys.Fs, Hands } fails { Problem, std.sys.IoError } {
     let old = !c.edition.is_empty()
     let source = std.path.normalize(std.path.join(dir, c.source))
     let listed = entries(read_text("$source/SUMMARY.md", "${c.source}/SUMMARY.md")?)?
@@ -368,11 +439,17 @@ priv fn read_docs(move c: Config, dir: str, top: str) -> Docs needs { std.sys.Fs
     }
     let pages: Vec<Page> = []
     let folders = Folders.of(source, top)?
-    for e in move list {
-        let (text, missing_files) = with_files(read_text("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
-        let home = url_of(e.file) == "index.html"
-        let page = render(move e, text, site, home)
-        for why in missing_files { page.broken.push("${page.entry.file}: $why") }
+    let texts: Vec<str> = []
+    let missing_files: Vec<Vec<str>> = []
+    for e in list {
+        let (text, gone_files) = with_files(read_text("$source/${e.file}", "${c.source}/${e.file}")?, e.file, folders)?
+        texts.push(text)
+        missing_files.push(gone_files)
+    }
+    let i: u64 = 0
+    for page in move Hands.pages(list, texts, site) {
+        for why in missing_files[i] { page.broken.push("${page.entry.file}: $why") }
+        i += 1
         page.sign_name = names.lookup(page.entry.file) ?? ""
         pages.push(page)
     }
@@ -390,7 +467,7 @@ priv fn read_docs(move c: Config, dir: str, top: str) -> Docs needs { std.sys.Fs
 }
 
 /// The docs of the older version `v` of the project in `dir`, with the look that `c` has now.
-priv fn older(c: Config, v: Version, top: str) -> Docs needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
+priv fn older(c: Config, v: Version, top: str) -> Docs needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } fails { Problem, std.sys.IoError } {
     let (there, commit) = files_at(top, v.at)?
     let dir = std.path.join(there, c.folder)
     let o = c.clone()
@@ -408,17 +485,18 @@ priv fn older(c: Config, v: Version, top: str) -> Docs needs { std.sys.Fs, std.s
 }
 
 /// The files that only this version has: its pages, their copies as Markdown, and its search.
-priv fn files_of(d: Docs) -> Vec<File> {
+priv fn files_of(d: Docs) -> Vec<File> needs { Hands } {
     let out: Vec<File> = [File { path: "search.json", text: search_index(d.c, d.pages) }]
     // A project can have an `llms.txt` or a sitemap of its own.
-    for f in found_files(d.c, d.pages) { if !d.assets.contains(f.path) { out.push(f.clone()) } }
-    for i in 0..d.pages.len() { out.push(File { path: d.pages[i].url.clone(), text: document(d.c, d.pages, i, d.logo) }) }
+    for f in move found_files(d.c, d.pages) { if !d.assets.contains(f.path) { out.push(f) } }
+    let i: u64 = 0
+    for text in move Hands.documents(d) { out.push(File { path: d.pages[i].url.clone(), text }); i += 1 }
     out
 }
 
 /// Reads the project in `dir` and makes its site, without writing anything. The site is meant for
 /// `to`, or for the folder that `kozuki.toml` names when `to` is empty.
-pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { Problem, std.sys.IoError } {
+pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } fails { Problem, std.sys.IoError } {
     let c = Config.parse(read_text(std.path.join(dir, "kozuki.toml"), "kozuki.toml")?)?
     let (top, folder) = repository(dir)?
     c.folder = folder
@@ -459,7 +537,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
     let drawn = false
     for d in all { for p in d.pages { if !p.drawn.is_empty() { drawn = true } } }
     if drawn { files.push(File { path: "kozuki/excalifont.woff2", text: kozuki.theme.HAND }) }
-    for f in files_of(all[0]) { files.push(f.clone()) }
+    for f in move files_of(all[0]) { files.push(f) }
     if !c.base.is_empty() { files.push(File { path: "404.html", text: missing(all[0].c, all[0].pages, all[0].logo) }) }
     for given in c.redirects {
         let r = Redirect { from: std.path.normalize(given.from), page: given.page.clone() }
@@ -483,7 +561,7 @@ pub fn build(dir: str, to: str = "") -> Built needs { std.sys.Fs, std.sys.Env, s
         count += d.pages.len()
         if d.c.edition.is_empty() { continue }
         let there: Set<str> = Set.new()
-        for f in files_of(d) { let _ = there.insert(f.path.clone()); files.push(File { path: "${d.c.edition}${f.path}", text: f.text.clone() }) }
+        for f in move files_of(d) { let _ = there.insert(f.path.clone()); files.push(File { path: "${d.c.edition}${f.path}", text: f.text }) }
         for a in d.assets.items_view().to_vec() { if !there.contains(a) { assets.push(Asset { path: "${d.c.edition}$a", from: "${d.source}/$a" }) } }
     }
     Built { out, files, assets, pages: count, notes }
