@@ -19,7 +19,7 @@ The Kozuki are the family that carved the poneglyphs, and passed the craft down 
 
 ## Install
 
-You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.28 and Clang 16 or newer.
+You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.30 and Clang 16 or newer (Apple Clang 17 or newer on macOS arm64).
 
 ```sh
 git clone https://github.com/vss-island/kozuki && cd kozuki
@@ -154,6 +154,6 @@ drawings, Excalifont, has a license of its own, which is in there too. The text
 of your documentation stays yours.
 
 The built program also contains parts of Blood, which is under the MIT License too. If you pass the program on, add
-[Blood's license](https://github.com/anomalyco/blood/blob/v0.0.28/LICENSE), its
-[third-party notices](https://github.com/anomalyco/blood/blob/v0.0.28/THIRD-PARTY-NOTICES.md) and the
-[Unicode license](https://github.com/anomalyco/blood/blob/v0.0.28/UNICODE-LICENSE.txt).
+[Blood's license](https://github.com/anomalyco/blood/blob/v0.0.30/LICENSE), its
+[third-party notices](https://github.com/anomalyco/blood/blob/v0.0.30/THIRD-PARTY-NOTICES.md) and the
+[Unicode license](https://github.com/anomalyco/blood/blob/v0.0.30/UNICODE-LICENSE.txt).
