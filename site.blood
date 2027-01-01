@@ -172,7 +172,7 @@ priv fn page_main(c: Config, pages: Vec<Page>, p: Page, next: str) -> str {
         ("NAME", kozuki.text.escape(p.entry.title)),
         ("SIGN", kozuki.glyph.svg(c.look.symbol, p.sign_name)),
         ("HTML", p.html.clone()),
-        ("COPY", if p.url == "404.html" { "" } else { "<button id=\"k-copy\" type=\"button\" hidden>Copy page</button>" }),
+        ("COPY", if p.url == "404.html" { "" } else { "<button id=\"k-copy\" type=\"button\" hidden>${kozuki.code.COPY}<span>Copy page</span></button>" }),
         ("SOURCE", source),
         ("NEXT", next.clone()),
         ("TOC", toc(p)),

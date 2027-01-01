@@ -264,9 +264,12 @@ priv fn body(b: Block) -> str {
     }
 }
 
+/// The picture on the buttons that copy.
+pub const COPY: str = "<svg class=\"i\" viewBox=\"0 0 20 20\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/><path d=\"M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2\"/></svg>"
+
 /// A code block with its name and a button to copy it. `result` is what the code prints.
 pub fn figure(b: Block, result: Option<Block>) -> str {
-    let out = "<figure class=\"code\"><figcaption><span>${if b.name.is_empty() { label(b.lang) } else { kozuki.text.escape(b.name) }}</span><button class=\"copy\" type=\"button\">Copy</button></figcaption><pre tabindex=\"0\">${body(b)}</pre>"
+    let out = "<figure class=\"code\"><figcaption><span>${if b.name.is_empty() { label(b.lang) } else { kozuki.text.escape(b.name) }}</span><button class=\"copy\" type=\"button\" aria-label=\"Copy\"><span></span>$COPY</button></figcaption><pre tabindex=\"0\">${body(b)}</pre>"
     if result is .Some(r) { out.push("<pre class=\"res\" tabindex=\"0\" aria-label=\"Result\">${body(r)}</pre>") }
     out.push("</figure>")
     out
