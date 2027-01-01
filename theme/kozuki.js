@@ -26,26 +26,34 @@ const show = () => {
 show();
 addEventListener('pagehide', () => { try { sessionStorage.kozukiNav = nav.scrollTop } catch {} });
 
+/* Shows on a button how copying went, and tells screen readers. */
+const say = (b, label, t) => {
+  const old = label.dataset.old ??= label.textContent;
+  label.textContent = $('k-say').textContent = t;
+  clearTimeout(b.timer);
+  b.timer = setTimeout(() => label.textContent = old, 1600);
+  clearTimeout(say.timer);
+  say.timer = setTimeout(() => $('k-say').textContent = '', 1600);
+};
+
 document.addEventListener('click', e => {
   const b = e.target.closest('.copy');
   if (!b) return;
-  const put = t => { b.firstChild.textContent = t; b.ariaLabel = t || 'Copy' }, say = t => { put(t); clearTimeout(b.timer); b.timer = setTimeout(put, 1600, '') };
   /* Lines that are shown as removed aren't part of the code. */
   const code = b.closest('figure').querySelector('pre').cloneNode(true);
   code.querySelectorAll('.minus').forEach(l => l.remove());
   /* Browsers have no clipboard on pages without HTTPS. */
-  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say('Copied'), () => say('Copy failed'));
+  (navigator.clipboard ? navigator.clipboard.writeText(code.textContent) : Promise.reject()).then(() => say(b, b.firstChild, 'Copied'), () => say(b, b.firstChild, 'Copy failed'));
 });
 
 /* The page as Markdown, to paste it into a chat or a note. The text has to be there as a promise, because Safari only
    lets a page copy right after a click. */
 const all = $('k-copy');
 if (all && navigator.clipboard && window.ClipboardItem) {
-  all.hidden = false;
+  all.disabled = false;
   all.onclick = () => {
-    const label = all.lastChild, say = t => { label.textContent = t; clearTimeout(all.timer); all.timer = setTimeout(() => label.textContent = 'Copy page', 1600) };
     const text = fetch(document.querySelector('link[type="text/markdown"]').href).then(r => { if (!r.ok) throw 0; return r.text() }).then(t => new Blob([t], { type: 'text/plain' }));
-    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say('Copied as Markdown'), () => say('Copy failed'));
+    navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })]).then(() => say(all, all.lastChild, 'Copied as Markdown'), () => say(all, all.lastChild, 'Copy failed'));
   };
 }
 

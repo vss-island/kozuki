@@ -225,10 +225,12 @@ test "doc pages check clipboard support in the head for copy page" {
         write(build("/p")?)?
         let a = std.sys.Fs.read_text("/p/site/start/a.html")?
         assert a.contains("document.documentElement.classList.add('can-copy')")
-        assert a.contains("<button id=\"k-copy\" type=\"button\" hidden>")
+        assert a.contains("<button id=\"k-copy\" type=\"button\" aria-label=\"Copy page\" disabled>")
         assert a.contains("<span>Copy page</span></button>")
         let css = std.sys.Fs.read_text("/p/site/kozuki/kozuki.css")?
-        assert css.contains(":where([hidden]:not(#k-copy)),:root:not(.can-copy) #k-copy[hidden]{display:none!important}")
+        assert css.contains("\n[hidden]{display:none!important}\n")
+        assert css.contains("\n:root:not(.can-copy) #k-copy{display:none}\n")
+        assert a.contains("<div id=\"k-say\" class=\"skip\" role=\"status\"></div>")
         let home = std.sys.Fs.read_text("/p/site/index.html")?
         assert !home.contains("id=\"k-copy\"")
     }
