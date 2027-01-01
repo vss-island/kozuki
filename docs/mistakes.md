@@ -5,6 +5,8 @@ mistakes without writing a site.
 
 It lists all broken links at once. Other mistakes stop it at the first one.
 
+<div class="filterable" data-label="Filter error messages">
+
 | Kozuki says | What to do |
 | --- | --- |
 | `"…" leads to nothing` | Correct the link. The path counts from the folder of the page it is on |
@@ -24,5 +26,7 @@ It lists all broken links at once. Other mistakes stop it at the first one.
 | `… can't be read. Is it there?` | Create the file that `SUMMARY.md` or `kozuki.toml` names, or correct its path |
 | `The site can't go to "…"` | Choose an `out` that is neither the project itself nor inside the docs |
 | `… has the name of a file that Kozuki writes` | Rename your file. The site has its own `kozuki/` folder and `search.json` |
+
+</div>
 
 Links to other websites aren't checked, because Kozuki opens no connection.

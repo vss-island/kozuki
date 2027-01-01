@@ -8,6 +8,8 @@ kozuki build      # writes the site
 kozuki serve      # shows it while you write
 ```
 
+![How Kozuki works: kozuki.toml, Markdown pages, Excalidraw drawings, TeX formulas, and optional custom themes flow through Kozuki to build a zero-JS static website](diagrams/how-it-works.excalidraw)
+
 ## What you get
 
 - **Plain HTML.** Every page can be read without JavaScript and hosted anywhere, also in a subfolder.
@@ -19,14 +21,23 @@ kozuki serve      # shows it while you write
 
 ## Find your way
 
-| You want to | Read |
-| --- | --- |
-| Make a site from your Markdown | [Build your first site](start.md) |
-| Put it on GitHub Pages | [Publish it](publish.md) |
-| Add a page or change the home page | [Pages and the home page](write/pages.md) |
-| Use diagrams, drawings, boxes or tabs | [What Markdown can do](write/markdown.md) |
-| Look up a line of `kozuki.toml` | [Settings](settings.md) |
-| Understand an error | [When a build stops](mistakes.md) |
+::: cards
+- [Build your first site](start.md) Install Kozuki, add three files, and build your docs locally.
+- [Publish it](publish.md) Deploy to GitHub Pages with the built-in action and PR checks.
+- [Pages and the home page](write/pages.md) Organize `SUMMARY.md`, home-page bands, links, and assets.
+- [What Markdown can do](write/markdown.md) Excalidraw, TeX formulas, Mermaid, boxes, tabs, steps, cards, and code embeds.
+- [Settings](settings.md) Every key of `kozuki.toml`, the 7 built-in symbols, themes, and versioning.
+- [When a build stops](mistakes.md) Diagnose build errors and broken links quickly.
+:::
+
+## Under the hood
+
+::: cards
+- [Architecture overview](architecture.md) Design philosophy, Blood dependencies, and the complete module map.
+- [Build pipeline, validation & versions](architecture-pipeline.md) Config checks, anchor modes, `<<<` embeds, search index, and Git archives.
+- [Excalidraw renderer](architecture-excalidraw.md) Native Blood rendering of `.excalidraw`, `.svg`, and `.png` scenes to inline SVG.
+- [Math, code, Mermaid & themes](architecture-rendering.md) TeX-to-MathML, syntax highlighting, custom Blood themes, and OKLab palettes.
+:::
 
 ## Not here yet
 

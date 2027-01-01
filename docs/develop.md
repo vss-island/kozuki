@@ -21,6 +21,17 @@ blood run kozuki.embed.main
 blood test
 ```
 
+## Architecture deep dives
+
+Before changing a subsystem, read its deep dive:
+
+::: cards
+- [Architecture overview](architecture.md) End-to-end build pipeline, dependencies, and module map.
+- [Build pipeline, validation & versions](architecture-pipeline.md) Config parsing, `SUMMARY.md`, anchor slugification, `<<<` embeds, search, and Git versions.
+- [Excalidraw renderer](architecture-excalidraw.md) Scene extraction, safety guards, Rough.js/ink rendering, fonts, links, and dark mode.
+- [Math, code, Mermaid & themes](architecture-rendering.md) TeX-to-MathML, code markers, Mermaid theming, custom Blood themes, and OKLab palettes.
+:::
+
 ## Where things are
 
 | File | What it does |

@@ -19,6 +19,13 @@
 - [Command line](command-line.md)
 - [When a build stops](mistakes.md)
 
+# Architecture
+
+- [Architecture overview](architecture.md)
+- [Build pipeline, validation & versions](architecture-pipeline.md)
+- [Excalidraw renderer](architecture-excalidraw.md)
+- [Math, code, Mermaid & themes](architecture-rendering.md)
+
 # Work on Kozuki
 
 - [Change the program or the theme](develop.md)

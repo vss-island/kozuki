@@ -24,32 +24,34 @@ To only publish a site from GitHub, you don't need Kozuki on your computer. [The
 
 Three files are enough.
 
-`kozuki.toml`, at the top of the repository:
+::: steps
+1. Create `kozuki.toml` at the top of the repository:
 
-```toml
-title = "My project"
-repo = "https://github.com/me/my-project"
-```
+   ```toml
+   title = "My project"
+   repo = "https://github.com/me/my-project"
+   ```
 
-`docs/SUMMARY.md`, the list of pages:
+2. Create `docs/SUMMARY.md` with the list of pages:
 
-```md
-# Summary
+   ```md
+   # Summary
 
-[My project](index.md)
+   [My project](index.md)
 
-# Guides
+   # Guides
 
-- [Install](install.md)
-```
+   - [Install](install.md)
+   ```
 
-And the pages it names, here `docs/index.md` and `docs/install.md`. Each one starts with a heading:
+3. Create the pages it names, here `docs/index.md` and `docs/install.md`. Each one starts with a heading:
 
-```md
-# Install
+   ```md
+   # Install
 
-Download the program and run it.
-```
+   Download the program and run it.
+   ```
+:::
 
 ## Build it
 
@@ -59,3 +61,6 @@ kozuki build path/to/my-project
 
 The site is in the folder `site` of your project. Add that folder to `.gitignore`, or choose another one with `out` in
 [the settings](settings.md).
+
+> [!TIP]
+> Run `kozuki check path/to/my-project` in scripts or CI when you only want to validate links, formulas, and settings without writing output files.

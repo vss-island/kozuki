@@ -3,6 +3,8 @@
 The settings are in `kozuki.toml`. Only `title` is needed. A setting that Kozuki doesn't know is an error, so a
 misspelled one can't go unnoticed.
 
+<div class="filterable" data-label="Filter settings">
+
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `title` | | The name of the project |
@@ -18,6 +20,8 @@ misspelled one can't go unnoticed.
 | `base` | the folder in `address` | The folder of the site on its server, such as `"/poneglyph/"`. With it, the site gets a page for missing addresses, `404.html` |
 | `version` | none | The name of the version that the docs are about, shown at the top. See [older versions](#older-versions) |
 | `anchors` | `"mdbook"` | How headings get their addresses. `"vitepress"` makes them the way VitePress does |
+
+</div>
 
 ## Symbols and themes
 
