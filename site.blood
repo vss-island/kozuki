@@ -130,7 +130,8 @@ priv fn menus(c: Config, pages: Vec<Page>) -> (Vec<Menu>, Vec<u64>) {
     let shown: Vec<u64> = []
     let places: Map<str, u64> = Map.new()
     for p in pages {
-        let folder = kozuki.text.folder(p.url)
+        // The page for missing addresses has links of its own. No folder starts with a slash.
+        let folder = if p.url == "404.html" { "/404" } else { kozuki.text.folder(p.url) }
         let at = places.lookup(folder) ?? out.len()
         if at == out.len() {
             out.push(Menu.of(c, pages, p.url))

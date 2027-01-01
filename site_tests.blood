@@ -213,3 +213,16 @@ test "a site is the same whether its pages are made together or one by one" {
         for i in 0..one.files.len() { assert one.files[i].path == all.files[i].path && one.files[i].text == all.files[i].text }
     }
 }
+
+test "a project's own page for missing addresses doesn't change the links of other pages" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess, Alone } {
+        small_site("# A\n")?
+        put("/p/kozuki.toml", "title = 'O'\nbase = '/o/'\n")?
+        put("/p/docs/SUMMARY.md", "[Missing](404.md)\n[O](index.md)\n[B](b.md)\n")?
+        put("/p/docs/404.md", "# Missing\n")?
+        put("/p/docs/b.md", "# B\n")?
+        for f in build("/p")?.files {
+            if f.path == "index.html" { assert f.text.contains("<a href=\"b.html\">B</a>") && !f.text.contains("href=\"/o/b.html\"") }
+        }
+    }
+}
