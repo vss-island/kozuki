@@ -312,7 +312,9 @@ const say = (b, label, t) => {
   const old = label.dataset.old ??= label.textContent;
   label.textContent = $('k-say').textContent = t;
   clearTimeout(b.timer);
-  b.timer = setTimeout(() => { label.textContent = old; $('k-say').textContent = '' }, 1600);
+  b.timer = setTimeout(() => label.textContent = old, 1600);
+  clearTimeout(say.timer);
+  say.timer = setTimeout(() => $('k-say').textContent = '', 1600);
 };
 
 document.addEventListener('click', e => {
