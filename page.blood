@@ -601,14 +601,14 @@ pub fn render(move entry: Entry, source: str, site: Site, home: bool) -> Page {
 /// What is wrong with the links of `pages`, one line for each.
 pub fn broken_links(pages: Vec<Page>) -> Vec<str> {
     let out: Vec<str> = []
+    let places: Map<str, u64> = Map.new()
+    for i in 0..pages.len() { places.insert(pages[i].entry.file.clone(), i) }
     for p in pages {
         for b in p.broken { out.push(b.clone()) }
         for l in p.links {
             if l.anchor.is_empty() { continue }
-            for q in pages {
-                if q.entry.file == l.to && !q.anchors.contains(l.anchor) {
-                    out.push("${p.entry.file}: \"${l.written}\" names a heading that ${q.entry.file} doesn't have")
-                }
+            if places.lookup(l.to) is .Some(at) && !pages[at].anchors.contains(l.anchor) {
+                out.push("${p.entry.file}: \"${l.written}\" names a heading that ${l.to} doesn't have")
             }
         }
     }

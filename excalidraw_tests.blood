@@ -134,7 +134,7 @@ test "a picture with its scene inside is a drawing, and another one stays a pict
 }
 
 test "only a site with a drawing gets the font for it" {
-    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess } {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.SystemProcess, Alone } {
         put("/p/kozuki.toml", "title = 'O'")?
         put("/p/docs/SUMMARY.md", "[O](index.md)\n")?
         put("/p/docs/index.md", "# O\n\nText.\n")?

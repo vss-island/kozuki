@@ -32,12 +32,12 @@ priv fn text_of(b: Built, path: str) -> str {
     ""
 }
 
-priv fn mistake(dir: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process } {
+priv fn mistake(dir: str) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, Hands } {
     try { let _ = build(dir)?; "" } catch { Problem { message } => message, std.sys.IoError { path, .. } => "io $path" }
 }
 
 test "older versions come out of Git" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, Alone } {
         let all = std.sys.temp_dir()
         let p = "$all/kozuki-test-${std.sys.Fs.temp_seed(all).1}"
         with_history(p)?

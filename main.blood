@@ -57,10 +57,10 @@ pub fn main() -> u8 {
         try {
             if c.verb == "serve" {
                 std.sys.Stdio.write_out("The site is at http://localhost:${c.port}. Press Ctrl+C to stop.\n")?
-                serve(c.dir, c.port)?
+                provide { Alone } { serve(c.dir, c.port)? }
                 return 0
             }
-            let b = build(c.dir, c.out)?
+            let b = provide { std.tasks.PoolTasks, Together } { build(c.dir, c.out)? }
             for n in b.notes { std.sys.Stdio.eprintln(n) }
             if c.verb == "build" {
                 write(b)?

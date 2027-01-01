@@ -69,7 +69,8 @@ pub fn theme(file: str, text: str) -> look.Theme needs { std.sys.Fs, std.sys.Env
     theme_within(file, text, LIMIT)?
 }
 
-/// Removes the versions of themes that nobody used for an hour, so `kozuki serve` doesn't leave one for each change.
+/// Removes the versions of themes that are an hour older than the one in `folder`, so `kozuki serve` doesn't leave one for
+/// each change.
 priv fn tidy(all: str, folder: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let now = std.sys.Fs.stat(folder)?.modified.ns
     for e in std.sys.Fs.list(all)? {
@@ -82,12 +83,29 @@ priv fn tidy(all: str, folder: str) needs { std.sys.Fs } fails { std.sys.IoError
 /// commands, and those of a stranger shouldn't be.
 pub fn quoted(said: str) -> str { said.replace("::", ": :").replace("##[", "# #[").trim() }
 
-priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
-    let files = package(text)
+/// The folder in `all` for the package `files`. Its name changes with everything that decides what the theme is.
+priv fn folder_for(all: str, files: Vec<(str, str)>) -> str {
     let h = std.hash.Xxh64.new(0)
     for (path, source) in files { h.update(std.bytes.of_str(path)); h.update(std.bytes.of_str(source)) }
+    "$all/theme-${h.finish()}"
+}
+
+/// The theme that an earlier build kept in `made`, or `None` when there is none that can be read.
+priv fn kept(made: str) -> Option<look.Theme> needs { std.sys.Fs } {
+    let t: Option<look.Theme> = try { std.json.decode(std.sys.Fs.read_text(made)?)? }
+    t
+}
+
+priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { kozuki.Problem, std.sys.IoError } {
+    let files = package(text)
     let all = cache()?
-    let folder = "$all/theme-${h.finish()}"
+    let folder = folder_for(all, files)
+    // A theme has no rights, so the same source always gives the same one. `kozuki serve` asks for it at every request.
+    let made = "$folder/theme.json"
+    if kept(made) is .Some(t) {
+        check(file, t)?
+        return t.clone()
+    }
     for (path, source) in files {
         std.sys.Fs.make_dir_all("$folder/${kozuki.text.folder(path)}")?
         std.sys.write_text("$folder/$path", source)?
@@ -104,7 +122,15 @@ priv fn theme_within(file: str, text: str, limit: u64) -> look.Theme needs { std
         _ => fail kozuki.Problem { message: "$file printed something, so its theme can't be read" },
     }
     check(file, t)?
+    keep(made, out.stdout) ?? ()
     t
+}
+
+/// Another build may read `made` right now, so it gets its name when all of it is there.
+priv fn keep(made: str, json: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let part = "$made.${std.sys.Fs.temp_seed(made).1}"
+    std.sys.write_text(part, json)?
+    std.sys.Fs.rename(part, made)?
 }
 
 /// Finds mistakes that the compiler can't know about.
