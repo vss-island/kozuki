@@ -125,6 +125,15 @@ Everything that GitHub shows: tables, task lists, footnotes and boxes such as `>
 
 [The example](example/docs/guides/write.md) shows most of it.
 
+## Architecture
+
+Read how Kozuki works internally:
+
+- [Architecture overview](docs/architecture.md) — design philosophy, dependencies, and module map
+- [Build pipeline, validation & versions](docs/architecture-pipeline.md) — config, `SUMMARY.md`, anchors, `<<<` embeds, search, and Git archives
+- [Excalidraw renderer](docs/architecture-excalidraw.md) — `.excalidraw` / `.svg` / `.png` decoding, safety guards, Rough.js/ink geometry, and dark mode
+- [Math, code, Mermaid & themes](docs/architecture-rendering.md) — TeX-to-MathML, code markers, Mermaid token rewriting, custom Blood themes, and OKLab palettes
+
 ## Change the theme
 
 The pages are in `theme/`, the built-in colours and symbols in `look/`, and the program carries a copy of both. After a change, run:
