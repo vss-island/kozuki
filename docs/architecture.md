@@ -1,6 +1,6 @@
 # Architecture
 
-Kozuki is a static documentation generator written in Blood (`0.0.28`). It compiles a folder of Markdown, `SUMMARY.md`, Excalidraw drawings, TeX formulas, Mermaid diagrams, and an optional custom Blood theme into a self-contained static website that stays readable without JavaScript.
+Kozuki is a static documentation generator written in Blood (`0.0.30`). It compiles a folder of Markdown, `SUMMARY.md`, Excalidraw drawings, TeX formulas, Mermaid diagrams, and an optional custom Blood theme into a self-contained static website that stays readable without JavaScript.
 
 ![Kozuki end-to-end build pipeline: configuration and theme loading, page reading and rendering, fail-closed link checks, older versions, and static output](diagrams/build-pipeline.excalidraw)
 

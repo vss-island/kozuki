@@ -105,5 +105,5 @@ requests of strangers with the `pull_request` event, which gives them no secrets
 
 ## What you need
 
-To build the docs on your computer, a theme of your own needs [Blood](https://github.com/anomalyco/blood#get-started) 0.0.28.
+To build the docs on your computer, a theme of your own needs [Blood](https://github.com/anomalyco/blood#get-started) 0.0.30.
 [The action](../publish.md) installs it when the project has such a theme.

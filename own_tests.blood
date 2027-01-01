@@ -58,7 +58,7 @@ test "a theme can't reach the computer that builds the docs" {
             assert e.contains("It has no access to files")
         }
         let e = said("namespace theme\n\nextern service C { fn getpid() -> i32 = \"getpid\" }\n\npub fn theme() -> look.Theme { provide { std.Unsafe, C } { look.theme(\"$${C.getpid()}\", \"\") } }\n")
-        assert e.contains("does not declare capabilities")
+        assert e.contains("must declare the `ffi` it writes")
     }
 }
 
