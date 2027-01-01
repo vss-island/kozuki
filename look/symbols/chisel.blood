@@ -16,7 +16,7 @@ pub fn chisel() -> Symbol {
 priv const CHISEL: str = r##"
 const vec3 HB=vec3(.86,1.3,.26);
 /* Six signs of LINES lines each. A line takes P seconds: chisel and hammer turn to it, then HITS strokes drive the cut along it. */
-const float LINES=11.,HITS=2.,P=.56,MOVE=.2,TAP=.18,END=6.*LINES*P,LOOP=END+4.6;
+const float LINES=11.,HITS=2.,P=.56,MOVE=.17,TAP=.15,END=6.*LINES*P,LOOP=END+4.6;
 float LINE,CUT,LIFT,DONE,AWAY,GONE,PAST,BLOW;vec3 TIP,FROM,TA,TB,TC;
 vec3 at(){return vec3(.3,.36+sin(T*.6)*.05,0);}
 float reach(){return 15.;}
@@ -65,7 +65,7 @@ float map(vec3 p){p=turn(p);float s=slab(p);vec3 t=tool(p);float b=length(t-vec3
 vec3 skin(vec3 p,vec3 d,float t){vec3 n=nor(p),q=turn(p),c=tool(q),h=maul(c);vec3 k=rock(p,d,n,h1(floor(q*60.)));float a=slab(q),b=iron(c),m=hammer(h)*.9,f=chips(q),g=9.,gl=.8;
 if(f<min(a,min(b,m)))return G*1.6;
 if(a<min(b,m)){if(q.z<-HB.z+.03){float s=clamp(floor(q.x/.74+1.),0.,1.)+2.*clamp(floor((.8-q.y)/.64+.5),0.,2.);vec2 u=(q.xy-mid(s))/SIZE;float fresh=9.,now=mod(T,LOOP)/P;
-for(int j=0;j<int(LINES);j++){float i=s*LINES+float(j),part=i<LINE?1.:i<LINE+.5?CUT:0.;if(part<=0.)continue;float e=cut(u,line(s,float(j)),part);if(e<g){g=e;fresh=min(i<LINE?(now-i-.95)*.43:PAST*.5,2.);}}
+for(int j=0;j<int(LINES);j++){float i=s*LINES+float(j),part=i<LINE?1.:i<LINE+.5?CUT:0.;if(part<=0.)continue;float e=cut(u,line(s,float(j)),part);if(e<g){g=e;fresh=min(i<LINE?(now-i-.84)*.43:PAST*.5,2.);}}
 if(g<8.){g+=.3*GONE;gl=mix(.7+1.9*exp(-fresh*3.)+1.3*DONE,.8,GONE);}float edge=abs(max(abs(q.x)-.76,abs(q.y)-1.2))-.007;if(edge<g){g=edge;gl=.75+.9*DONE;}}
 else{g=abs(max(abs(q.z)-.15,abs(q.y)-1.16))-.008;gl=.45+.6*DONE;}
 k+=HALO*.5*exp(-length(q-TIP)*6.)*exp(-PAST*9.);return etch(k,g,t,gl);}
