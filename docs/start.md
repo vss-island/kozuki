@@ -2,7 +2,7 @@
 
 ## Install Kozuki
 
-You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.30 and Clang 16 or newer (Apple Clang 17 or newer on macOS arm64).
+You need [Blood](https://github.com/anomalyco/blood#get-started) 0.0.30 and Clang 16 or newer (Clang 18 or newer on Linux arm64; Apple Clang 17 or newer on macOS arm64).
 
 ```sh
 git clone https://github.com/vss-island/kozuki && cd kozuki
